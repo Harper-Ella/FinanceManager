@@ -1,4 +1,19 @@
 package com.example.financemanager.data.model
 
-class Record {
-}
+
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import java.util.Date
+
+// 记账记录表
+@Entity(tableName = "record")
+data class Record(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val amount: Float, // 金额
+    val type: Int, // 类型：0-支出，1-收入
+    val category: String, // 分类（自定义）
+    val remark: String, // 备注
+    val time: Date, // 时间
+    val createTime: Date = Date() // 创建时间
+)
