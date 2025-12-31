@@ -16,7 +16,8 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // 修正：OCR Key需要用双引号包裹（字符串常量）
+
+        buildConfigField("String", "OCR_APP_ID", "\"121650104\"")
         buildConfigField("String", "OCR_API_KEY", "\"O43n0e2FCU2mwyTU4QucolgS\"")
         buildConfigField("String", "OCR_SECRET_KEY", "\"VMTa7sU8HtPFF9ynDPCw1Jj8RJ3xiNoy\"")
     }
@@ -38,6 +39,7 @@ android {
         jvmTarget = "11"
     }
     buildFeatures {
+        buildConfig = true
         viewBinding = true
     }
 }

@@ -1,4 +1,10 @@
 package com.example.financemanager.ui.record
 
-class RecordListActivity {
+import androidx.appcompat.app.AppCompatActivity
+import android.os.Bundle
+
+class RecordListActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+    }
 }

@@ -7,6 +7,7 @@ import android.content.Context
 import com.example.financemanager.data.model.Budget
 import com.example.financemanager.data.model.Record
 import com.example.financemanager.data.db.dao.BudgetDao
+import com.example.financemanager.data.db.dao.CategoryDao
 import com.example.financemanager.data.db.dao.RecordDao
 
 // 数据库版本号，更新时递增
@@ -14,6 +15,7 @@ import com.example.financemanager.data.db.dao.RecordDao
 abstract class FinanceDatabase : RoomDatabase() {
     abstract fun recordDao(): RecordDao
     abstract fun budgetDao(): BudgetDao
+    abstract fun categoryDao(): CategoryDao
 
     // 单例模式
     companion object {

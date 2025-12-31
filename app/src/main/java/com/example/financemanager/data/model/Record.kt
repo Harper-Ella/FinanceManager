@@ -14,6 +14,7 @@ data class Record(
     val type: Int, // 类型：0-支出，1-收入
     val category: String, // 分类（自定义）
     val remark: String, // 备注
-    val time: Date, // 时间
+    val recordTime: Date, // 记账时间
+    val month: String ,
     val createTime: Date = Date() // 创建时间
 )

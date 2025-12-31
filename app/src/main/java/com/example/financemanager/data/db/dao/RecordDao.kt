@@ -8,19 +8,19 @@ import java.util.Date
 
 @Dao
 interface RecordDao {
-    // 插入记账记录
+    // 插入记账记录，返回插入的ID（Long类型）
     @Insert
-    suspend fun insertRecord(record: Record)
+    suspend fun insertRecord(record: Record): Long
 
-    // 查询指定时间段的记录
-    @Query("SELECT * FROM record WHERE time BETWEEN :start AND :end ORDER BY time DESC")
-    suspend fun getRecordsByTime(start: Date, end: Date): List<Record>
-
-    // 查询当月所有记录
-    @Query("SELECT * FROM record WHERE strftime('%Y-%m', time/1000, 'unixepoch') = :month ORDER BY time DESC")
+    // 根据月份查询记录，返回List<Record>
+    @Query("SELECT * FROM record WHERE month = :month")
     suspend fun getRecordsByMonth(month: String): List<Record>
 
-    // 查询所有记录
-    @Query("SELECT * FROM record ORDER BY time DESC")
+    // 根据时间段查询记录，返回List<Record>
+    @Query("SELECT * FROM record WHERE recordTime BETWEEN :start AND :end")
+    suspend fun getRecordsByTime(start: Date, end: Date): List<Record>
+
+    // 查询所有记录，返回List<Record>
+    @Query("SELECT * FROM record ORDER BY recordTime DESC")
     suspend fun getAllRecords(): List<Record>
 }
