@@ -9,6 +9,8 @@ import com.example.financemanager.data.model.Record
 import com.example.financemanager.databinding.ItemRecordBinding
 import com.example.financemanager.utils.DateUtils
 
+private val ItemRecordBinding.tvAmount: Any
+
 // 使用ListAdapter实现高效刷新
 class RecordAdapter : ListAdapter<Record, RecordAdapter.RecordViewHolder>(RecordDiffCallback()) {
 
