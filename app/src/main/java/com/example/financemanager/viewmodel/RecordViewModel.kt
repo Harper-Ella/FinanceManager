@@ -1,4 +1,42 @@
 package com.example.financemanager.viewmodel
 
-class RecordViewModel {
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.financemanager.data.model.Record
+import com.example.financemanager.data.repository.FinanceRepository
+import kotlinx.coroutines.launch
+import java.util.Date
+
+class RecordViewModel : ViewModel() {
+    private val repository = FinanceRepository()
+
+    // 记账记录LiveData（供UI层观察）
+    private val _records = MutableLiveData<List<Record>>()
+    val records: LiveData<List<Record>> = _records
+
+    // 加载指定月份的记录
+    fun loadRecordsByMonth(month: String) {
+        viewModelScope.launch {
+            val data = repository.getRecordsByMonth(month)
+            _records.postValue(data)
+        }
+    }
+
+    // 添加新记录
+    fun addRecord(record: Record, onSuccess: () -> Unit) {
+        viewModelScope.launch {
+            repository.insertRecord(record)
+            onSuccess() // 回调通知UI层
+        }
+    }
+
+    // 加载指定时间段的记录（用于图表）
+    fun loadRecordsByTime(start: Date, end: Date) {
+        viewModelScope.launch {
+            val data = repository.getRecordsByTime(start, end)
+            _records.postValue(data)
+        }
+    }
 }

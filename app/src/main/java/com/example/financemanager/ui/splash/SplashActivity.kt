@@ -5,8 +5,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.appcompat.app.AppCompatActivity
-import com.yourname.financemanager.R
-import com.yourname.financemanager.ui.MainActivity
+import com.example.financemanager.R
+import com.example.financemanager.ui.MainActivity
 
 class SplashActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
