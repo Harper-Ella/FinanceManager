@@ -31,7 +31,17 @@ class RecordViewModel : ViewModel() {
             onSuccess() // 回调通知UI层
         }
     }
-
+    fun addRecord(record: Record, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            try {
+                repository.insertRecord(record)
+                onResult(true) // 成功：返回true
+            } catch (e: Exception) {
+                e.printStackTrace()
+                onResult(false) // 失败：返回false
+            }
+        }
+    }
     // 加载指定时间段的记录（用于图表）
     fun loadRecordsByTime(start: Date, end: Date) {
         viewModelScope.launch {

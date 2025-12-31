@@ -1,21 +1,128 @@
 package com.example.financemanager.ui
 
+import android.content.Intent
 import android.os.Bundle
-import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.ViewModelProvider
+import androidx.recyclerview.widget.DividerItemDecoration
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.financemanager.R
+import com.example.financemanager.databinding.ActivityMainBinding
+import com.example.financemanager.ui.budget.BudgetSettingActivity
+import com.example.financemanager.ui.chart.ChartActivity
+import com.example.financemanager.ui.export.ExportActivity
+import com.example.financemanager.ui.ocr.OCRActivity
+import com.example.financemanager.ui.record.AddRecordActivity
+import com.example.financemanager.ui.record.RecordListActivity
+import com.example.financemanager.ui.exchange.ExchangeActivity
+import com.example.financemanager.utils.ToastUtils
+import com.example.financemanager.viewmodel.BudgetViewModel
+import com.example.financemanager.viewmodel.ChartViewModel
 
 class MainActivity : AppCompatActivity() {
+    private lateinit var binding: ActivityMainBinding
+    private lateinit var budgetViewModel: BudgetViewModel
+    private lateinit var chartViewModel: ChartViewModel
+
+    // 更多功能列表数据
+    private val moreFunctions = listOf(
+        FunctionItem("预算设置", R.drawable.ic_budget) { startActivity(Intent(this, BudgetSettingActivity::class.java)) },
+        FunctionItem("记账记录", R.drawable.ic_record_list) { startActivity(Intent(this, RecordListActivity::class.java)) },
+        FunctionItem("数据导出", R.drawable.ic_export) { startActivity(Intent(this, ExportActivity::class.java)) },
+        FunctionItem("汇率换算", R.drawable.ic_exchange) { startActivity(Intent(this, ExchangeActivity::class.java)) }
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContentView(R.layout.activity_main)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        initViewModels()
+        initRecyclerView()
+        observeData()
+    }
+
+    private fun initViewModels() {
+        budgetViewModel = ViewModelProvider(this)[BudgetViewModel::class.java]
+        chartViewModel = ViewModelProvider(this)[ChartViewModel::class.java]
+    }
+
+    private fun initRecyclerView() {
+        var adapter = MoreFunctionAdapter(moreFunctions)
+        binding.rvMoreFunctions.apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = adapter
+            addItemDecoration(DividerItemDecoration(this@MainActivity, LinearLayoutManager.VERTICAL))
         }
+    }
+
+    private fun observeData() {
+        // 加载预算数据
+        budgetViewModel.loadCurrentMonthBudget()
+        budgetViewModel.currentBudget.observe(this) { budget ->
+            budget?.let {
+                binding.tvBudgetStatus.text = "本月预算：¥${it.totalBudget}（已用¥${it.usedAmount}）"
+                // 超支提醒
+                if (budgetViewModel.isOverBudget.value == true) {
+                    ToastUtils.showShort("本月预算已超支！")
+                }
+            }
+        }
+
+        // 加载收支统计（计算余额）
+        chartViewModel.loadMonthStat()
+        chartViewModel.statData.observe(this) { stat ->
+            binding.tvBalance.text = "¥${"%.2f".format(stat.balance)}"
+        }
+    }
+
+    // 快捷功能点击事件
+    fun onAddRecordClick(view: android.view.View) {
+        startActivity(Intent(this, AddRecordActivity::class.java))
+    }
+
+    fun onChartClick(view: android.view.View) {
+        startActivity(Intent(this, ChartActivity::class.java))
+    }
+
+    fun onOcrClick(view: android.view.View) {
+        startActivity(Intent(this, OCRActivity::class.java))
+    }
+
+    fun onExchangeClick(view: android.view.View) {
+        startActivity(Intent(this, ExchangeActivity::class.java))
+    }
+
+    // 功能列表项数据类
+    data class FunctionItem(
+        val name: String,
+        val iconRes: Int,
+        val onClick: () -> Unit
+    )
+
+    // 功能列表适配器
+    inner class MoreFunctionAdapter(private val data: List<FunctionItem>) :
+        androidx.recyclerview.widget.RecyclerView.Adapter<MoreFunctionAdapter.ViewHolder>() {
+
+        inner class ViewHolder(itemView: android.view.View) :
+            androidx.recyclerview.widget.RecyclerView.ViewHolder(itemView) {
+            val ivIcon: android.widget.ImageView = itemView.findViewById(R.id.iv_function_icon)
+            val tvName: android.widget.TextView = itemView.findViewById(R.id.tv_function_name)
+        }
+
+        override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): ViewHolder {
+            val view = android.view.LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_more_function, parent, false)
+            return ViewHolder(view)
+        }
+
+        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            val item = data[position]
+            holder.ivIcon.setImageResource(item.iconRes)
+            holder.tvName.text = item.name
+            holder.itemView.setOnClickListener { item.onClick() }
+        }
+
+        override fun getItemCount(): Int = data.size
     }
 }
