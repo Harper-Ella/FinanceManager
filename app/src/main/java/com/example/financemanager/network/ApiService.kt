@@ -9,15 +9,17 @@ import retrofit2.http.Query
  */
 interface ApiService {
     /**
-     * 汇率换算接口（使用聚合数据API，需替换为自己的key）
-     * base: 基准货币（如CNY）
-     * to: 目标货币（如USD）
+     * 聚合数据-实时汇率接口
      * 接口文档：https://www.juhe.cn/docs/api/id/80
+     * @param base 基准货币代码（如CNY）
+     * @param to 目标货币代码（如USD）
+     * @param key 聚合数据API Key
+     * @return 汇率响应结果
      */
-    @GET("get汇率接口路径") // 替换为实际接口路径（如聚合数据的汇率接口）
+    @GET("json.shtml") // 聚合数据汇率接口路径
     suspend fun getExchangeRate(
-        @Query("base") baseCurrency: String,
-        @Query("to") targetCurrency: String,
-        @Query("key") apiKey: String // 替换为你的聚合数据API Key
+        @Query("from") base: String, // 聚合数据参数名是from，而非base
+        @Query("to") to: String,
+        @Query("key") key: String
     ): ExchangeResponse
 }

@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp"
+    tools:context=".ui.exchange.ExchangeActivity">
+
+    <!-- 标题 -->
+    <TextView
+        android:id="@+id/tv_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="实时汇率换算"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- 基准货币选择 -->
+    <TextView
+        android:id="@+id/tv_base_currency"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="基准货币："
+        android:textSize="16sp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/tv_title"
+        app:layout_constraintMarginTop="24dp" />
+
+    <Spinner
+        android:id="@+id/sp_base_currency"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@+id/tv_base_currency"
+        app:layout_constraintTop_toTopOf="@+id/tv_base_currency" />
+
+    <!-- 目标货币选择 -->
+    <TextView
+        android:id="@+id/tv_target_currency"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="目标货币："
+        android:textSize="16sp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/sp_base_currency"
+        app:layout_constraintMarginTop="16dp" />
+
+    <Spinner
+        android:id="@+id/sp_target_currency"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@+id/tv_target_currency"
+        app:layout_constraintTop_toTopOf="@+id/tv_target_currency" />
+
+    <!-- 金额输入 -->
+    <EditText
+        android:id="@+id/et_amount"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:hint="请输入换算金额"
+        android:inputType="numberDecimal"
+        android:textSize="16sp"
+        app:layout_constraintTop_toBottomOf="@+id/sp_target_currency" />
+
+    <!-- 换算按钮 -->
+    <Button
+        android:id="@+id/btn_convert"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:background="#2196F3"
+        android:text="立即换算"
+        android:textColor="#FFFFFF"
+        android:textSize="18sp"
+        app:layout_constraintTop_toBottomOf="@+id/et_amount" />
+
+    <!-- 加载中提示 -->
+    <ProgressBar
+        android:id="@+id/progress_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/btn_convert"
+        app:layout_constraintMarginTop="16dp" />
+
+    <!-- 换算结果 -->
+    <TextView
+        android:id="@+id/tv_result"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="换算结果：--"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/progress_bar"
+        app:layout_constraintMarginTop="16dp" />
+
+    <!-- 汇率说明 -->
+    <TextView
+        android:id="@+id/tv_rate_info"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="汇率更新时间：--"
+        android:textSize="14sp"
+        android:textColor="#666666"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintMarginBottom="24dp" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

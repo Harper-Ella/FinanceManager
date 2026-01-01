@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <!-- 总预算输入框：ID必须是 et_total_budget -->
+    <EditText
+        android:id="@+id/et_total_budget"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="输入当月总预算"
+        android:inputType="numberDecimal"/>
+
+    <!-- 已支出显示：ID必须是 tv_spent_amount -->
+    <TextView
+        android:id="@+id/tv_spent_amount"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:text="已支出：¥0.00"/>
+
+    <!-- 剩余预算显示：ID必须是 tv_remaining_amount -->
+    <TextView
+        android:id="@+id/tv_remaining_amount"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="剩余预算：¥0.00"/>
+
+    <!-- 保存按钮：ID必须是 btn_save_budget -->
+    <Button
+        android:id="@+id/btn_save_budget"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="30dp"
+        android:text="保存预算"/>
+
+</LinearLayout>

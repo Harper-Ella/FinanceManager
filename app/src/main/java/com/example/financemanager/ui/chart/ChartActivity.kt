@@ -10,7 +10,8 @@ import com.github.mikephil.charting.data.*
 import com.github.mikephil.charting.utils.ColorTemplate
 import com.example.financemanager.viewmodel.ChartViewModel
 
-private var ChartActivity.centerTextSize: Float
+
+
 
 class ChartActivity : AppCompatActivity() {
     private lateinit var binding: ActivityChartBinding
@@ -73,7 +74,7 @@ class ChartActivity : AppCompatActivity() {
             legend.isEnabled = true
             description.isEnabled = false
             centerText = "支出分布"
-            centerTextSize = 16f
+            setCenterTextSize(16f)
             invalidate() // 刷新图表
         }
     }

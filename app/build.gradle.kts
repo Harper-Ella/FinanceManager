@@ -41,6 +41,7 @@ android {
     buildFeatures {
         buildConfig = true
         viewBinding = true
+        dataBinding =true
     }
 }
 
@@ -78,8 +79,9 @@ dependencies {
     implementation("com.baidu.aip:java-sdk:4.16.11")
 
     // 权限处理
-    implementation("com.github.permissions-dispatcher:permissionsdispatcher:4.9.1")
-    kapt("com.github.permissions-dispatcher:permissionsdispatcher-processor:4.9.1")
+    implementation("com.github.permissionsdispatcher:permissionsdispatcher:4.1.0")
+    kapt("com.github.permissionsdispatcher:permissionsdispatcher-processor:4.1.0")
+    implementation("com.github.permissionsdispatcher:permissionsdispatcher-ktx:4.1.0")
 
     // 日期选择器
     implementation("com.contrarywind:Android-PickerView:4.1.9")
@@ -88,4 +90,6 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+
+ 
 }
