@@ -54,7 +54,7 @@
         android:textSize="16sp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/et_amount"
-        app:layout_constraintMarginTop="24dp" />
+        android:layout_marginTop="24dp" />
 
     <Spinner
         android:id="@+id/sp_category"
@@ -84,7 +84,7 @@
         android:textSize="16sp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/et_remark"
-        app:layout_constraintMarginTop="24dp" />
+        android:layout_marginTop="24dp" />
 
     <TextView
         android:id="@+id/tv_selected_time"

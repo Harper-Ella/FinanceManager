@@ -37,12 +37,21 @@ android {
     }
     kotlinOptions {
         jvmTarget = "11"
+        apiVersion = "1.9"
+        languageVersion = "1.9"
     }
     buildFeatures {
         buildConfig = true
         viewBinding = true
         dataBinding = true
     }
+}
+
+
+
+configurations.all {
+    exclude(group = "com.google.guava", module = "listenablefuture")
+    resolutionStrategy.force("com.google.guava:guava:30.1.1-android")
 }
 
 dependencies {
@@ -59,9 +68,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
 
     // Room数据库
-    implementation("androidx.room:room-runtime:2.6.1")
-    kapt("androidx.room:room-compiler:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
+    implementation("androidx.room:room-runtime:2.7.0")
+    kapt("androidx.room:room-compiler:2.7.0")
+    implementation("androidx.room:room-ktx:2.7.0")
 
     // 网络请求
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
@@ -78,18 +87,8 @@ dependencies {
     // 百度OCR
     implementation("com.baidu.aip:java-sdk:4.16.11")
 
-    // 权限处理
-    implementation("com.github.permissionsdispatcher:permissionsdispatcher:4.1.0")
-    kapt("com.github.permissionsdispatcher:permissionsdispatcher-processor:4.1.0")
-    implementation("com.github.permissionsdispatcher:permissionsdispatcher-ktx:4.1.0")
-
-    // 日期选择器
-    implementation("com.contrarywind:Android-PickerView:4.1.9")
-
     // 测试依赖
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
-
- 
 }

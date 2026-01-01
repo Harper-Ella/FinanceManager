@@ -27,7 +27,7 @@
         android:textSize="16sp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/tv_title"
-        app:layout_constraintMarginTop="24dp" />
+        android:layout_marginTop="24dp" />
 
     <Spinner
         android:id="@+id/sp_base_currency"
@@ -47,7 +47,7 @@
         android:textSize="16sp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/sp_base_currency"
-        app:layout_constraintMarginTop="16dp" />
+        android:layout_marginTop="16dp" />
 
     <Spinner
         android:id="@+id/sp_target_currency"
@@ -90,7 +90,7 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/btn_convert"
-        app:layout_constraintMarginTop="16dp" />
+        android:layout_marginTop="16dp" />
 
     <!-- 换算结果 -->
     <TextView
@@ -103,7 +103,7 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/progress_bar"
-        app:layout_constraintMarginTop="16dp" />
+        android:layout_marginTop="16dp" />
 
     <!-- 汇率说明 -->
     <TextView
@@ -116,6 +116,6 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintMarginBottom="24dp" />
+        android:layout_marginBottom="24dp" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
