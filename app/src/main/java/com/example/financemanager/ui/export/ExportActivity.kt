@@ -28,7 +28,10 @@ class ExportActivity : AppCompatActivity() {
 
     private fun initExportButton() {
         binding.btnExport.setOnClickListener {
-            PermissionUtils.requestStoragePermission(this) {
+            PermissionUtils.requestStoragePermission(
+                this,
+                onGranted = TODO()
+            ) {
                 exportRecords()
             }
         }
@@ -39,7 +42,7 @@ class ExportActivity : AppCompatActivity() {
      */
     private fun exportRecords() {
         CoroutineScope(Dispatchers.IO).launch {
-            val records = recordViewModel.repository.getAllRecords()
+            val records = recordViewModel.getAllRecords()
             if (records.isEmpty()) {
                 withContext(Dispatchers.Main) {
                     ToastUtils.showShort("暂无记录可导出")

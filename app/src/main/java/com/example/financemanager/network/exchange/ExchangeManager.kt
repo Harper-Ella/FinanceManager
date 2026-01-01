@@ -40,7 +40,7 @@ class ExchangeManager {
                 val result = amount * response.result.rate
                 Pair(result, response.result.updateTime)
             } else {
-                ToastUtils.showShort("汇率获取失败：${response.errorMsg}")
+                ToastUtils.showShort("汇率获取失败：${response.reason}")
                 Pair(null, null)
             }
         } catch (e: Exception) {

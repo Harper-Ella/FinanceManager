@@ -6,12 +6,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.financemanager.data.model.Record
 import com.example.financemanager.data.repository.FinanceRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Date
 
 class RecordViewModel : ViewModel() {
     private val repository = FinanceRepository()
-
+    suspend fun getAllRecords(): List<Record> = withContext(Dispatchers.IO) {
+        repository.getAllRecords()
+    }
     // 记账记录LiveData（供UI层观察）
     private val _records = MutableLiveData<List<Record>>()
     val records: LiveData<List<Record>> = _records

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- res/layout/activity_export.xml -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <!-- 导出按钮：ID 必须为 btnExport（与代码中 binding.btnExport 匹配） -->
+    <Button
+        android:id="@+id/btnExport"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="导出Excel记录"
+        android:textSize="18sp"/>
+
+    <!-- 导出结果显示：ID 必须为 tvExportResult（与代码中 binding.tvExportResult 匹配） -->
+    <TextView
+        android:id="@+id/tvExportResult"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:textSize="16sp"/>
+
+</LinearLayout>
