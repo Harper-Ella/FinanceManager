@@ -37,13 +37,21 @@ android {
     }
     kotlinOptions {
         jvmTarget = "11"
-        apiVersion = "1.9"
-        languageVersion = "1.9"
+        apiVersion = "2.0"
+        languageVersion = "2.0"
+        freeCompilerArgs += "-Xskip-prerelease-check"
     }
     buildFeatures {
         buildConfig = true
         viewBinding = true
         dataBinding = true
+    }
+    namespace = "com.example.financemanager"
+}
+kapt {
+    correctErrorTypes = true
+    javacOptions {
+        option("-Xmaxerrs", 500)
     }
 }
 
@@ -52,32 +60,33 @@ android {
 configurations.all {
     exclude(group = "com.google.guava", module = "listenablefuture")
     resolutionStrategy.force("com.google.guava:guava:30.1.1-android")
+    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.0.21")
 }
 
 dependencies {
-    // 基础AndroidX依赖
+    // 基础AndroidX（统一用libs引用）
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.constraintlayout)
 
-    // ViewModel + Lifecycle依赖
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0")
-    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.7.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
+    // Lifecycle（统一用libs引用）
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+    implementation(libs.androidx.lifecycle.livedata.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
 
-    // Room数据库
-    implementation("androidx.room:room-runtime:2.7.0")
-    kapt("androidx.room:room-compiler:2.7.0")
-    implementation("androidx.room:room-ktx:2.7.0")
-
+    // Room（统一用libs引用）
+    implementation(libs.androidx.room.runtime)
+    kapt(libs.androidx.room.compiler)
+    implementation(libs.androidx.room.ktx)
+    implementation("androidx.annotation:annotation:1.7.0")
     // 网络请求
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 
-    // 图表库（MPAndroidChart）
+    // 图表库
     implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
 
     // Excel导出

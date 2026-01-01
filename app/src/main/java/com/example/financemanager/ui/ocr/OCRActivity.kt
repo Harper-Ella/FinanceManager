@@ -1,17 +1,21 @@
 package com.example.financemanager.ui.ocr
 
+import android.Manifest
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.SuppressLint
+import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.ViewModelProvider
 import com.example.financemanager.databinding.ActivityOcrBinding
 import com.example.financemanager.data.model.Record
 import com.example.financemanager.network.ocr.BaiduOCRManager
-import com.example.financemanager.utils.PermissionUtils
 import com.example.financemanager.utils.ToastUtils
 import com.example.financemanager.viewmodel.RecordViewModel
 import com.example.financemanager.viewmodel.BudgetViewModel
@@ -33,22 +37,29 @@ class OCRActivity : AppCompatActivity() {
     private var recognizedAmount: Float = 0f
     private var recognizedTime: String = ""
 
-    // 替换startActivityForResult为registerForActivityResult
+    // 1. 提前声明权限请求Launcher
+    private lateinit var permissionLauncher: ActivityResultLauncher<Array<String>>
+
+    // 拍照Launcher（兼容所有minSdk=30+的设备，删除不合理的RequiresApi注解）
     private val cameraLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
-            val bitmap = result.data?.extras?.get("data") as Bitmap
-            selectedBitmap = bitmap
-            binding.ivPreview.setImageBitmap(bitmap)
-            recognizeReceipt(bitmap)
+            // 核心修复：兼容API 30-32和33+的写法
+            val bitmap = getBitmapFromExtras(result.data?.extras)
+            bitmap?.let {
+                selectedBitmap = it
+                binding.ivPreview.setImageBitmap(it)
+                recognizeReceipt(it)
+            }
         }
     }
 
+    // 选图Launcher（修复ImageDecoder的低版本兼容）
     private val galleryLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
             val uri = result.data?.data
             uri?.let {
                 try {
-                    val bitmap = MediaStore.Images.Media.getBitmap(contentResolver, uri)
+                    val bitmap = getBitmapFromUri(it)
                     selectedBitmap = bitmap
                     binding.ivPreview.setImageBitmap(bitmap)
                     recognizeReceipt(bitmap)
@@ -68,33 +79,52 @@ class OCRActivity : AppCompatActivity() {
         recordViewModel = ViewModelProvider(this)[RecordViewModel::class.java]
         budgetViewModel = ViewModelProvider(this)[BudgetViewModel::class.java]
 
+        // 2. 注册权限请求Launcher
+        registerPermissionLauncher()
+
+        // 初始化按钮
         initButtons()
     }
+
+    /**
+     * 注册权限请求Launcher
+     */
+    private fun registerPermissionLauncher() {
+        permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+            val cameraGranted = permissions[Manifest.permission.CAMERA] ?: false
+            val storageGranted = permissions[Manifest.permission.WRITE_EXTERNAL_STORAGE] ?: false
+
+            if (cameraGranted && storageGranted) {
+                // 执行权限授予后的逻辑
+                permissionAction?.invoke()
+            } else {
+                ToastUtils.showShort("需要相机和存储权限才能使用该功能，请前往设置开启")
+            }
+            permissionAction = null
+        }
+    }
+
+    // 临时存储权限授予后的执行逻辑
+    private var permissionAction: (() -> Unit)? = null
 
     private fun initButtons() {
         // 拍照按钮
         binding.btnTakePhoto.setOnClickListener {
-            PermissionUtils.requestCameraStoragePermission(
-                activity = this,
-                onGranted = {
-                    val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-                    cameraLauncher.launch(intent)
-                }
-            )
+            requestCameraStoragePermission {
+                val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                cameraLauncher.launch(intent)
+            }
         }
 
         // 选择图片按钮
         binding.btnSelectPhoto.setOnClickListener {
-            PermissionUtils.requestCameraStoragePermission(
-                activity = this,
-                onGranted = {
-                    val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
-                    galleryLauncher.launch(intent)
-                }
-            )
+            requestCameraStoragePermission {
+                val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+                galleryLauncher.launch(intent)
+            }
         }
 
-// 确认记账按钮
+        // 确认记账按钮
         binding.btnConfirmRecord.setOnClickListener {
             if (recognizedAmount <= 0) {
                 ToastUtils.showShort("请先识别小票金额")
@@ -112,26 +142,38 @@ class OCRActivity : AppCompatActivity() {
                 Date()
             }
 
-            // 处理月份（格式示例："2025-12"）
+            // 处理月份
             val recordMonth = SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(recordDateTime)
 
-            // 创建支出记录（匹配Record构造函数参数）
+            // 创建支出记录
             val record = Record(
                 amount = recognizedAmount,
                 type = 0, // 0=支出
                 category = "餐饮",
                 remark = "小票识别记账",
-                recordTime = recordDateTime, // 修正参数名为recordTime
-                month = recordMonth // 补充month参数
+                recordTime = recordDateTime,
+                month = recordMonth
             )
 
             recordViewModel.addRecord(record, onSuccess = {
                 budgetViewModel.updateUsedAmount(recognizedAmount)
                 ToastUtils.showShort("记账成功")
                 finish()
-            }
-            )
+            })
         }
+    }
+
+    /**
+     * 封装权限请求逻辑
+     */
+    private fun requestCameraStoragePermission(onGranted: () -> Unit) {
+        permissionAction = onGranted
+        permissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.CAMERA,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            )
+        )
     }
 
     /**
@@ -158,6 +200,40 @@ class OCRActivity : AppCompatActivity() {
                     ToastUtils.showShort("识别失败，请重试")
                 }
             }
+        }
+    }
+
+    // ******************** 新增：兼容工具方法 ********************
+    /**
+     * 从Extras中获取Bitmap（兼容API 30-32和33+）
+     */
+    @SuppressLint("NewApi")
+    private fun getBitmapFromExtras(extras: android.os.Bundle?): Bitmap? {
+        extras ?: return null
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // API 33+ 用新方法
+            extras.getParcelable("data", Bitmap::class.java)
+        } else {
+            // API 30-32 用旧方法（屏蔽过时警告）
+            @Suppress("DEPRECATION")
+            extras.getParcelable("data") as? Bitmap
+        }
+    }
+
+    /**
+     * 从Uri中获取Bitmap（兼容ImageDecoder和旧版getBitmap）
+     */
+    @SuppressLint("NewApi")
+    @Throws(IOException::class)
+    private fun getBitmapFromUri(uri: Uri): Bitmap {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            // API 28+ 用ImageDecoder（推荐）
+            val source = ImageDecoder.createSource(contentResolver, uri)
+            ImageDecoder.decodeBitmap(source)
+        } else {
+            // 低版本兼容（屏蔽过时警告）
+            @Suppress("DEPRECATION")
+            MediaStore.Images.Media.getBitmap(contentResolver, uri)
         }
     }
 }
