@@ -1,25 +1,22 @@
 plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
-    id("kotlin-kapt")
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.kapt")
 }
 
 android {
     namespace = "com.example.financemanager"
-    compileSdk = 36
+    compileSdk = 34
 
     defaultConfig {
         applicationId = "com.example.financemanager"
         minSdk = 30
-        targetSdk = 36
+        targetSdk = 34
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        buildConfigField("String", "OCR_APP_ID", "\"121650104\"")
-        buildConfigField("String", "OCR_API_KEY", "\"O43n0e2FCU2mwyTU4QucolgS\"")
-        buildConfigField("String", "OCR_SECRET_KEY", "\"VMTa7sU8HtPFF9ynDPCw1Jj8RJ3xiNoy\"")
+        buildConfigField("boolean", "LOG_DEBUG", "true")
     }
 
     buildTypes {
@@ -31,73 +28,66 @@ android {
             )
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+
     kotlinOptions {
         jvmTarget = "11"
-        apiVersion = "2.0"
-        languageVersion = "2.0"
-        freeCompilerArgs += "-Xskip-prerelease-check"
     }
+
     buildFeatures {
-        buildConfig = true
         viewBinding = true
         dataBinding = true
+        buildConfig = true
     }
-    namespace = "com.example.financemanager"
-}
-kapt {
-    correctErrorTypes = true
-    javacOptions {
-        option("-Xmaxerrs", 500)
+
+    configurations.all {
+        resolutionStrategy {
+            force("com.google.guava:guava:32.1.3-android")
+            force("org.jetbrains.kotlin:kotlin-stdlib:1.9.20")
+            force("androidx.core:core-ktx:1.12.0")
+        }
     }
-}
-
-
-
-configurations.all {
-    exclude(group = "com.google.guava", module = "listenablefuture")
-    resolutionStrategy.force("com.google.guava:guava:30.1.1-android")
-    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.0.21")
 }
 
 dependencies {
-    // 基础AndroidX（统一用libs引用）
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.material)
-    implementation(libs.androidx.activity)
-    implementation(libs.androidx.constraintlayout)
-
-    // Lifecycle（统一用libs引用）
-    implementation(libs.androidx.lifecycle.viewmodel.ktx)
-    implementation(libs.androidx.lifecycle.livedata.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-
-    // Room（统一用libs引用）
-    implementation(libs.androidx.room.runtime)
-    kapt(libs.androidx.room.compiler)
-    implementation(libs.androidx.room.ktx)
+    // AndroidX基础
+    implementation("androidx.core:core-ktx:1.12.0")
+    implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("com.google.android.material:material:1.11.0")
     implementation("androidx.annotation:annotation:1.7.0")
-    // 网络请求
+
+    // Lifecycle
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2")
+    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.6.2")
+    implementation("androidx.lifecycle:lifecycle-common-java8:2.6.2")
+
+    // Room
+    implementation("androidx.room:room-runtime:2.6.1")
+    implementation("androidx.room:room-ktx:2.6.1")
+    kapt("androidx.room:room-compiler:2.6.1")
+
+    // 网络（核心：统一OkHttp版本，避免冲突）
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
-    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp:3.10.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:3.10.0")
 
-    // 图表库
+    // 第三方库
     implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
+    implementation("org.apache.poi:poi-ooxml:5.2.5")
 
-    // Excel导出
-    implementation("org.apache.poi:poi:4.1.2")
-    implementation("org.apache.poi:poi-ooxml:4.1.2")
-
-    // 百度OCR
-    implementation("com.baidu.aip:java-sdk:4.16.11")
+    // 移除无效的百度SDK依赖（改用Retrofit调用API）
+    // implementation("com.baidu.aip:aip-ocr-android-sdk:4.16.14")
 
     // 测试依赖
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test.ext:junit:1.1.5")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
+
+    // 工具类
+    implementation("com.google.guava:guava:32.1.3-android")
 }

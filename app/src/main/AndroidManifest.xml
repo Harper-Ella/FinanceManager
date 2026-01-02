@@ -1,11 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-  >
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.CAMERA" />
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- ========== 权限适配（Android 13+） ========== -->
+    <!-- 网络权限（必须） -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- 相机权限（OCR拍照） -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Android 13+ 媒体文件权限（替代旧存储权限） -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- 兼容Android 12及以下的存储权限（可选） -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <!-- 相机功能（非强制，无相机也可运行） -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
+
     <application
         android:name=".App"
         android:allowBackup="true"
@@ -15,32 +34,48 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.FinanceManager">
+        android:theme="@style/Theme.FinanceManager"
+        tools:replace="android:theme">
 
-
+        <!-- ========== Activity导出属性修复 ========== -->
+        <!-- 启动页：必须exported="true"（LAUNCHER） -->
         <activity
             android:name=".ui.splash.SplashActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
+        <!-- 主页面：exported="true"（Splash跳转MainActivity需要） -->
         <activity
             android:name=".ui.MainActivity"
-            android:exported="false"
-            android:theme="@style/Theme.FinanceManager">
-        </activity>
+            android:exported="true"
+            android:theme="@style/Theme.FinanceManager" />
 
-        <activity android:name=".ui.record.AddRecordActivity" android:exported="false" />
-        <activity android:name=".ui.record.RecordListActivity" android:exported="false" />
-        <activity android:name=".ui.chart.ChartActivity" android:exported="false" />
-        <activity android:name=".ui.budget.BudgetSettingActivity" android:exported="false" />
-        <activity android:name=".ui.export.ExportActivity" android:exported="false" />
-        <activity android:name=".ui.ocr.OCRActivity" android:exported="false" />
-        <activity android:name=".ui.exchange.ExchangeActivity" android:exported="false" />
+        <!-- 其他页面：无隐式跳转，exported="false"（安全） -->
+        <activity
+            android:name=".ui.record.AddRecordActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.record.RecordListActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.chart.ChartActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.budget.BudgetSettingActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.export.ExportActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.ocr.OCRActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.exchange.ExchangeActivity"
+            android:exported="false" />
 
     </application>
 

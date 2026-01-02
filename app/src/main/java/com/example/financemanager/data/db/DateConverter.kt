@@ -3,7 +3,8 @@ package com.example.financemanager.data.db
 import androidx.room.TypeConverter
 import java.util.Date
 
-class DateConverter {
+
+object DateConverter {
     // 将 Date 转换为 Long（时间戳）存入数据库
     @TypeConverter
     fun fromDateToLong(date: Date?): Long? {

@@ -4,14 +4,13 @@ import android.app.Application
 import com.example.financemanager.data.db.FinanceDatabase
 
 class App : Application() {
-    // 全局数据库实例
+    // 全局数据库实例（直接用this，Application本身就是Context）
     val database: FinanceDatabase by lazy {
-        FinanceDatabase.getDatabase(this.applicationContext as Application)
+        FinanceDatabase.getDatabase(this) // 关键修复：移除错误的类型转换
     }
 
     override fun onCreate() {
         super.onCreate()
-        // 直接赋值，不需要判空（lateinit 变量未初始化时赋值是合法的）
         instance = this
     }
 

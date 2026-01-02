@@ -30,15 +30,15 @@ class BudgetViewModel : ViewModel() {
         }
     }
 
-    // 设置当月预算
+    // 设置当月预算（修复insert→update的核心问题）
     fun setMonthBudget(totalBudget: Float, onSuccess: () -> Unit) {
         val currentMonth = DateUtils.getCurrentMonth()
         viewModelScope.launch {
             val existingBudget = repository.getBudgetByMonth(currentMonth)
             if (existingBudget != null) {
-                // 更新现有预算
+                // 修复：更新现有预算（需先在Repository/DAO补充updateBudget方法）
                 val updatedBudget = existingBudget.copy(totalBudget = totalBudget)
-                repository.insertBudget(updatedBudget)
+                repository.updateBudget(updatedBudget) // 替换insert为update
             } else {
                 // 创建新预算
                 val newBudget = Budget(
@@ -48,30 +48,62 @@ class BudgetViewModel : ViewModel() {
                 )
                 repository.insertBudget(newBudget)
             }
-            _currentBudget.postValue(repository.getBudgetByMonth(currentMonth))
+            // 重新查询最新预算，更新UI
+            val latestBudget = repository.getBudgetByMonth(currentMonth)
+            _currentBudget.postValue(latestBudget)
+            checkOverBudget(latestBudget) // 新增：检查超支状态
             onSuccess()
         }
     }
 
-    // 更新已使用金额
+    // 更新已使用金额（逻辑优化：空预算时自动创建默认预算）
     fun updateUsedAmount(amount: Float) {
         val currentMonth = DateUtils.getCurrentMonth()
         viewModelScope.launch {
-            val budget = repository.getBudgetByMonth(currentMonth) ?: return@launch
-            val newUsedAmount = budget.usedAmount + amount
-            repository.updateBudgetUsedAmount(currentMonth, newUsedAmount)
-            val updatedBudget = budget.copy(usedAmount = newUsedAmount)
-            _currentBudget.postValue(updatedBudget)
-            checkOverBudget(updatedBudget)
+            var budget = repository.getBudgetByMonth(currentMonth)
+            // 优化：无预算时自动创建默认预算（避免直接return）
+            if (budget == null) {
+                budget = Budget(
+                    month = currentMonth,
+                    totalBudget = 0f, // 默认总预算0（超支状态直接为true）
+                    usedAmount = amount
+                )
+                repository.insertBudget(budget)
+            } else {
+                val newUsedAmount = budget.usedAmount + amount
+                repository.updateBudgetUsedAmount(currentMonth, newUsedAmount)
+                budget = budget.copy(usedAmount = newUsedAmount)
+            }
+            _currentBudget.postValue(budget)
+            checkOverBudget(budget)
         }
     }
 
-    // 检查是否超支
+    // 检查是否超支（逻辑优化：总预算为0时也判定为超支）
     private fun checkOverBudget(budget: Budget?) {
         budget?.let {
-            _isOverBudget.postValue(it.usedAmount > it.totalBudget)
+            // 优化：总预算≤0时，只要有已用金额就判定为超支
+            val over = if (it.totalBudget <= 0) {
+                it.usedAmount > 0
+            } else {
+                it.usedAmount > it.totalBudget
+            }
+            _isOverBudget.postValue(over)
         } ?: run {
             _isOverBudget.postValue(false)
+        }
+    }
+
+    // 新增：重置当月已用金额（可选功能）
+    fun resetUsedAmount(onSuccess: () -> Unit) {
+        val currentMonth = DateUtils.getCurrentMonth()
+        viewModelScope.launch {
+            val budget = repository.getBudgetByMonth(currentMonth) ?: return@launch
+            repository.updateBudgetUsedAmount(currentMonth, 0f)
+            val updatedBudget = budget.copy(usedAmount = 0f)
+            _currentBudget.postValue(updatedBudget)
+            checkOverBudget(updatedBudget)
+            onSuccess()
         }
     }
 }

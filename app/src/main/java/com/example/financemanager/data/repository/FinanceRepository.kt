@@ -25,7 +25,17 @@ class FinanceRepository {
     suspend fun insertRecord(record: Record): Long = withContext(Dispatchers.IO) {
         recordDao.insertRecord(record)
     }
+    suspend fun updateRecord(record: Record): Int = withContext(Dispatchers.IO) {
+        recordDao.updateRecord(record)
+    }
 
+    suspend fun deleteRecord(record: Record): Int = withContext(Dispatchers.IO) {
+        recordDao.deleteRecord(record)
+    }
+
+    suspend fun deleteRecordById(recordId: Long): Int = withContext(Dispatchers.IO) {
+        recordDao.deleteRecordById(recordId)
+    }
     // 显式声明返回类型List<Record>
     suspend fun getRecordsByMonth(month: String): List<Record> = withContext(Dispatchers.IO) {
         recordDao.getRecordsByMonth(month)
@@ -53,7 +63,21 @@ class FinanceRepository {
     suspend fun updateBudgetUsedAmount(month: String, usedAmount: Float): Int = withContext(Dispatchers.IO) {
         budgetDao.updateUsedAmount(month, usedAmount)
     }
-
+    suspend fun updateBudget(budget: Budget): Int = withContext(Dispatchers.IO) {
+        budgetDao.updateBudget(budget)
+    }
+    suspend fun addBudgetUsedAmount(month: String, addAmount: Float): Int = withContext(Dispatchers.IO) {
+        // 先查询当前预算
+        val currentBudget = budgetDao.getBudgetByMonth(month)
+        return@withContext if (currentBudget != null) {
+            // 累加已用金额
+            val newUsedAmount = currentBudget.usedAmount + addAmount
+            budgetDao.updateUsedAmount(month, newUsedAmount)
+        } else {
+            // 无预算时返回0（或可选择自动创建默认预算）
+            0
+        }
+    }
     // ====================== 分类相关 ======================
     suspend fun insertCategory(category: Category): Long = withContext(Dispatchers.IO) {
         categoryDao.insertCategory(category)

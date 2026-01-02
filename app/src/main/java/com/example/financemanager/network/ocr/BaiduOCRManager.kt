@@ -1,51 +1,41 @@
 package com.example.financemanager.network.ocr
 
 import android.graphics.Bitmap
-import com.baidu.aip.ocr.AipOcr
-import com.example.financemanager.BuildConfig
-import org.json.JSONObject
+import android.util.Base64
+import com.example.financemanager.network.RetrofitClient
+import retrofit2.http.*
 import java.io.ByteArrayOutputStream
+import java.net.URLEncoder
 import java.text.SimpleDateFormat
-import java.util.Base64
 import java.util.*
 
-/**
- * 百度OCR管理类，用于识别小票信息
- */
 class BaiduOCRManager {
-    // 时间格式常量
+    // 补充：OCRActivity中调用的时间格式化常量
     val DATETIME_FORMAT = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
 
-    // 初始化AipOcr客户端
-    private val client: AipOcr by lazy {
-        AipOcr(
-            BuildConfig.OCR_APP_ID,
-            BuildConfig.OCR_API_KEY,
-            BuildConfig.OCR_SECRET_KEY
-        ).apply {
-            setConnectionTimeoutInMillis(2000)
-            setSocketTimeoutInMillis(6000)
-        }
-    }
+    // 百度OCR密钥（替换为你在百度AI控制台的实际密钥）
+    private val apiKey = "O43n0e2FCU2mwyTU4QucolgS"
+    private val secretKey = "VMTa7sU8HtPFF9ynDPCw1Jj8RJ3xiNoy"
+
+    private val ocrService = RetrofitClient.createOcrService(OcrService::class.java)
+    private val tokenService = RetrofitClient.createOcrService(TokenService::class.java)
 
     /**
-     * 识别小票图片（通用票据识别）
-     * @param bitmap 小票图片
-     * @return 识别结果（JSON格式），包含金额、时间等信息
+     * 获取百度OCR AccessToken（核心：处理URL编码+异常增强）
      */
-    fun recognizeReceipt(bitmap: Bitmap): JSONObject? {
+    private suspend fun getAccessToken(): String? {
         return try {
-            val baos = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 80, baos)
-            val imageBytes = baos.toByteArray()
-            val imageBase64 = Base64.getEncoder().encodeToString(imageBytes)
-
-            val options = HashMap<String, String>()
-            options["language_type"] = "CHN_ENG"
-            options["detect_direction"] = "true"
-            options["vertexes_location"] = "true"
-
-            client.receipt(imageBase64, options)
+            val response = tokenService.getAccessToken(
+                grantType = "client_credentials",
+                clientId = apiKey,
+                clientSecret = secretKey
+            )
+            // 空值校验：防止token为空导致后续崩溃
+            if (response.access_token.isNullOrEmpty()) {
+                null
+            } else {
+                response.access_token
+            }
         } catch (e: Exception) {
             e.printStackTrace()
             null
@@ -53,42 +43,126 @@ class BaiduOCRManager {
     }
 
     /**
-     * 从识别结果中提取关键信息（金额、时间）
-     * @param result OCR识别的JSON结果
-     * @return 封装的小票信息（金额、时间）
+     * 识别小票（核心优化：增强异常处理+类型安全）
      */
-    fun extractReceiptInfo(result: JSONObject): ReceiptInfo {
+    suspend fun recognizeReceipt(bitmap: Bitmap): ReceiptInfo {
         val receiptInfo = ReceiptInfo()
         try {
-            if (result.has("words_result")) {
-                val wordsResult = result.getJSONArray("words_result")
-                for (i in 0 until wordsResult.length()) {
-                    val item = wordsResult.getJSONObject(i)
-                    val key = item.optString("key", "")
-                    val value = item.optString("value", "")
+            val accessToken = getAccessToken() ?: return receiptInfo
 
-                    when {
-                        key.contains("合计") || key.contains("总计") || key.contains("金额") -> {
-                            val amount = value.replace("[^0-9.]".toRegex(), "")
-                            if (amount.isNotEmpty()) {
-                                receiptInfo.amount = amount.toFloat()
-                            }
+            // 1. Bitmap转Base64（百度API要求：无换行+URL安全）
+            val base64Image = bitmapToBase64(bitmap) ?: return receiptInfo
+            // 2. 调用百度通用票据识别接口
+            val response = ocrService.recognizeReceipt(
+                accessToken = accessToken,
+                image = URLEncoder.encode(base64Image, "UTF-8"),
+                type = "receipt"
+            )
+            // 3. 解析返回结果（适配百度实际返回格式+空值保护）
+            response.words_result?.takeIf { it.isNotEmpty() }?.forEach { (key, value) ->
+                // 空值过滤：避免key/value为空导致崩溃
+                if (key.isNullOrEmpty() || value.isNullOrEmpty()) return@forEach
+
+                when {
+                    // 增强金额匹配：兼容"总计/实付/金额"等关键词
+                    key.contains("合计") || key.contains("金额") ||
+                            key.contains("总计") || key.contains("实付") -> {
+                        val amountStr = value.replace("[^0-9.]".toRegex(), "")
+                        if (amountStr.isNotEmpty()) {
+                            receiptInfo.amount = amountStr.toFloat()
                         }
-                        key.contains("日期") || key.contains("时间") -> {
-                            receiptInfo.time = value
-                        }
+                    }
+                    // 增强时间匹配：兼容"日期/时间/年月日"等关键词
+                    key.contains("日期") || key.contains("时间") ||
+                            key.contains("年月日") -> {
+                        receiptInfo.time = value
                     }
                 }
             }
+        } catch (e: NumberFormatException) {
+            // 单独捕获金额转换异常
+            e.printStackTrace()
+            receiptInfo.amount = 0f
         } catch (e: Exception) {
+            // 通用异常捕获
             e.printStackTrace()
         }
         return receiptInfo
     }
 
-    // 小票信息封装类
+    /**
+     * OCRActivity中调用的extractReceiptInfo方法（补充缺失）
+     */
+    fun extractReceiptInfo(receiptInfo: ReceiptInfo): ReceiptInfo {
+        // 可在此扩展额外的信息处理逻辑（如时间格式标准化）
+        return receiptInfo.apply {
+            // 示例：标准化时间格式（如果识别的时间格式不统一）
+            if (time.isNotEmpty() && !time.contains(":")) {
+                time = "$time 00:00:00"
+            }
+        }
+    }
+
+    /**
+     * Bitmap转Base64（适配百度API：去除换行符+不包含头信息）
+     */
+    private fun bitmapToBase64(bitmap: Bitmap): String? {
+        return try {
+            val baos = ByteArrayOutputStream()
+            // 压缩图片（平衡体积和识别率，80%压缩率）
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 80, baos)
+            val bytes = baos.toByteArray()
+            // Base64编码：NO_WRAP去除换行，URL_SAFE适配URL传输
+            Base64.encodeToString(bytes, Base64.NO_WRAP or Base64.URL_SAFE)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    // 小票信息数据类（增强：默认值+不可变优化）
     data class ReceiptInfo(
         var amount: Float = 0f,
         var time: String = ""
     )
 }
+
+/**
+ * Token请求接口（适配百度OAuth2.0）
+ */
+interface TokenService {
+    @POST("oauth/2.0/token")
+    suspend fun getAccessToken(
+        @Query("grant_type") grantType: String,
+        @Query("client_id") clientId: String,
+        @Query("client_secret") clientSecret: String
+    ): TokenResponse
+}
+
+/**
+ * OCR识别接口（适配百度通用票据识别V1）
+ */
+interface OcrService {
+    @POST("rest/2.0/ocr/v1/receipt")
+    suspend fun recognizeReceipt(
+        @Query("access_token") accessToken: String,
+        @Query("image") image: String, // Base64编码的图片（URL编码后）
+        @Query("type") type: String = "receipt" // 通用票据类型
+    ): OcrReceiptResponse
+}
+
+/**
+ * Token返回数据类（空值保护：添加默认值）
+ */
+data class TokenResponse(
+    val access_token: String = "",
+    val expires_in: Long = 0
+)
+
+/**
+ * OCR识别返回数据类（适配百度实际返回格式+空值保护）
+ */
+data class OcrReceiptResponse(
+    val log_id: Long = 0,
+    val words_result: Map<String, String>? = emptyMap() // 核心：key=字段名，value=字段值
+)

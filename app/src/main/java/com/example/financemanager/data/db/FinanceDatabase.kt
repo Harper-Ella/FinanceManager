@@ -11,7 +11,7 @@ import com.example.financemanager.data.model.Category // 新增：导入 Categor
 import com.example.financemanager.data.db.dao.BudgetDao
 import com.example.financemanager.data.db.dao.CategoryDao
 import com.example.financemanager.data.db.dao.RecordDao
-
+import com.example.financemanager.data.db.DateConverter
 // 核心修改：entities 列表添加 Category::class
 @Database(entities = [Record::class, Budget::class, Category::class], version = 1, exportSchema = false)
 @TypeConverters(DateConverter::class)
