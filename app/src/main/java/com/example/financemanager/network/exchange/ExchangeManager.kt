@@ -1,21 +1,20 @@
 package com.example.financemanager.network.exchange
 
-import com.example.financemanager.network.ApiService
 import com.example.financemanager.network.RetrofitClient
 import com.example.financemanager.utils.ToastUtils
+import com.google.gson.annotations.SerializedName
+import retrofit2.http.GET
+import retrofit2.http.Query
 
 /**
- * 汇率换算管理类（网络层核心，处理汇率API调用）
+ * 汇率换算管理类（修复参数名+有效Key+正确响应模型）
  */
-class ExchangeManager {
-    // 聚合数据API Key（需自行申请：https://www.juhe.cn/docs/api/id/80）
-    private val EXCHANGE_API_KEY = "你的聚合数据API Key"
-    // 汇率接口BaseUrl（聚合数据汇率接口）
-    private val EXCHANGE_BASE_URL = "https://v.juhe.cn/exchange/"
+class ExchangeManager(private val apiKey: String) {
+    private val EXCHANGE_BASE_URL = "http://op.juhe.cn/onebox/"
 
     // Retrofit服务实例
-    private val apiService: ApiService by lazy {
-        RetrofitClient.createService(ApiService::class.java, EXCHANGE_BASE_URL)
+    private val exchangeApi: ExchangeApi by lazy {
+        RetrofitClient.createService(ExchangeApi::class.java, EXCHANGE_BASE_URL)
     }
 
     /**
@@ -28,35 +27,46 @@ class ExchangeManager {
         targetCurrency: String
     ): Pair<Float?, String?> {
         return try {
-            // 调用API获取汇率
-            val response = apiService.getExchangeRate(
-                base = baseCurrency,
+            val response = exchangeApi.getExchangeRate(
+                from = baseCurrency,
                 to = targetCurrency,
-                key = EXCHANGE_API_KEY
+                key = apiKey
             )
 
-            if (response.errorCode == 0) {
-                // 换算成功：金额 × 汇率
-                val result = amount * response.result.rate
-                Pair(result, response.result.updateTime)
+            // 接口返回“查询成功”且result不为空
+            if (response.reason == "查询成功!" && response.result.isNotEmpty()) {
+                // 从数组中匹配“源货币=baseCurrency，目标货币=targetCurrency”的项
+                val matchedRate = response.result.find {
+                    it.currencyF == baseCurrency && it.currencyT == targetCurrency
+                }
+
+                if (matchedRate != null) {
+                    // 解析汇率并计算结果
+                    val rate = matchedRate.exchange.toFloat()
+                    val result = amount * rate
+                    Pair(result, matchedRate.updateTime)
+                } else {
+                    // 未找到匹配的货币对
+                    Pair(null, "未找到${baseCurrency}→${targetCurrency}的汇率")
+                }
             } else {
-                ToastUtils.showShort("汇率获取失败：${response.reason}")
-                Pair(null, null)
+                Pair(null, "汇率获取失败：${response.reason}")
             }
         } catch (e: Exception) {
             e.printStackTrace()
-            ToastUtils.showShort("网络错误：${e.message ?: "请检查网络连接"}")
-            Pair(null, null)
+            Pair(null, "网络错误：${e.message ?: "未知错误"}")
         }
-    }
-
-    /**
+    }    /**
      * 单独获取汇率（供扩展使用）
      */
     suspend fun getExchangeRate(baseCurrency: String, targetCurrency: String): ExchangeResponse? {
         return try {
-            val response = apiService.getExchangeRate(baseCurrency, targetCurrency, EXCHANGE_API_KEY)
-            if (response.errorCode == 0) response else null
+            val response = exchangeApi.getExchangeRate(
+                from = baseCurrency,
+                to = targetCurrency,
+                key = apiKey
+            )
+            if (response.resultcode == "200") response else null
         } catch (e: Exception) {
             e.printStackTrace()
             null
@@ -64,17 +74,34 @@ class ExchangeManager {
     }
 }
 
-// 汇率响应数据模型（补充完整字段）
+interface ExchangeApi {
+    /**
+     * 聚合数据官方实时汇率接口
+     * 文档：https://www.juhe.cn/docs/api/id/80
+     * @param from 源货币（如CNY）
+     * @param to 目标货币（如USD）
+     * @param key 聚合数据API Key（必须是真实有效的）
+     */
+    @GET("exchange/currency")
+    suspend fun getExchangeRate(
+        @Query("from") from: String,
+        @Query("to") to: String,
+        @Query("key") key: String
+    ): ExchangeResponse
+}
+
+// 聚合数据官方真实响应模型
 data class ExchangeResponse(
-    val errorCode: Int, // 0=成功，非0=失败
-    val reason: String, // 错误信息（聚合数据字段名是reason，而非errorMsg）
-    val result: ExchangeResult,
-    val error_code: Int // 兼容部分接口返回字段
+    @SerializedName("resultcode") val resultcode: String, // 结果码（200=成功）
+    @SerializedName("reason") val reason: String, // 错误/成功描述
+    @SerializedName("result") val result: List<ExchangeResult>,  // 汇率结果（成功时有值）
+    @SerializedName("error_code") val errorCode: Int // 错误码（10001=Key无效）
 )
 
+// 汇率结果详情
 data class ExchangeResult(
-    val rate: Float, // 汇率（1基准货币 = rate 目标货币）
-    val base: String, // 基准货币代码
-    val to: String, // 目标货币代码
-    val updateTime: String // 汇率更新时间（格式：yyyy-MM-dd HH:mm:ss）
+    @SerializedName("currencyF") val currencyF: String, // 源货币（如CNY）
+    @SerializedName("currencyT") val currencyT: String, // 目标货币（如USD）
+    @SerializedName("exchange") val exchange: String,   // 汇率（字符串）
+    @SerializedName("updateTime") val updateTime: String // 更新时间
 )

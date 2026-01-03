@@ -31,70 +31,89 @@ class BudgetSettingActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 1. 先确保布局正确加载（核心：布局文件名必须匹配）
         setContentView(R.layout.activity_budget_setting)
 
-        // 初始化控件
+        // 2. 初始化控件（避免空指针）
         initViews()
-        // 获取当前月份
-        currentMonth = SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())
-        // 初始化 Room DAO（替换为你的数据库单例获取方式）
-        budgetDao = FinanceDatabase.getDatabase(this).budgetDao()
 
-        // 加载当月预算数据
+        // 3. 获取当前月份（容错：避免格式化异常）
+        currentMonth = try {
+            SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())
+        } catch (e: Exception) {
+            "2026-01" // 默认月份，防止崩溃
+        }
+
+        // 4. 初始化数据库（使用ApplicationContext，避免内存泄漏）
+        val db = FinanceDatabase.getDatabase(applicationContext)
+        budgetDao = db.budgetDao()
+
+        // 5. 加载预算数据（协程中执行，避免主线程阻塞）
         loadBudgetData()
 
-        // 绑定保存按钮点击事件
+        // 6. 绑定保存按钮点击事件
         btnSave.setOnClickListener {
             saveBudget()
         }
     }
 
     /**
-     * 初始化UI控件
+     * 初始化UI控件（增加空指针校验）
      */
     private fun initViews() {
-        etTotalBudget = findViewById(R.id.et_total_budget)
-        tvSpent = findViewById(R.id.tv_spent_amount)
-        tvRemaining = findViewById(R.id.tv_remaining_amount)
-        btnSave = findViewById(R.id.btn_save_budget)
+        try {
+            etTotalBudget = findViewById(R.id.et_total_budget)
+            tvSpent = findViewById(R.id.tv_spent_amount)
+            tvRemaining = findViewById(R.id.tv_remaining_amount)
+            btnSave = findViewById(R.id.btn_save_budget)
+        } catch (e: Exception) {
+            Toast.makeText(this, "控件初始化失败：${e.message}", Toast.LENGTH_SHORT).show()
+        }
     }
 
     /**
-     * 加载当月预算数据
+     * 加载当月预算数据（增加异常捕获）
      */
     private fun loadBudgetData() {
         lifecycleScope.launch {
-            // 调用DAO查询当月预算（suspend函数，需在协程中执行）
-            val budget = budgetDao.getBudgetByMonth(currentMonth)
+            try {
+                val budget = budgetDao.getBudgetByMonth(currentMonth)
 
-            budget?.let {
-                // 显示总预算
-                etTotalBudget.setText(it.totalBudget.toString())
-                // 显示已使用金额（适配usedAmount字段）
-                val usedAmount = it.usedAmount
-                tvSpent.text = "已支出：¥${String.format("%.2f", usedAmount)}"
-                // 计算剩余预算
-                val remaining = it.totalBudget - usedAmount
-                tvRemaining.text = "剩余预算：¥${String.format("%.2f", remaining)}"
+                budget?.let {
+                    // 显示总预算（保留2位小数）
+                    etTotalBudget.setText(String.format("%.2f", it.totalBudget))
+                    // 显示已使用金额
+                    val usedAmount = it.usedAmount
+                    tvSpent.text = "已支出：¥${String.format("%.2f", usedAmount)}"
+                    // 计算剩余预算
+                    val remaining = it.totalBudget - usedAmount
+                    tvRemaining.text = "剩余预算：¥${String.format("%.2f", remaining)}"
 
-                // 预算超限提醒（红色文字）
-                if (remaining < 0) {
-                    tvRemaining.setTextColor(resources.getColor(android.R.color.holo_red_light))
-                    Toast.makeText(this@BudgetSettingActivity, "预算已超限！", Toast.LENGTH_SHORT).show()
-                } else {
-                    tvRemaining.setTextColor(resources.getColor(android.R.color.black))
+                    // 预算超限提醒（红色文字）
+                    if (remaining < 0) {
+                        tvRemaining.setTextColor(resources.getColor(android.R.color.holo_red_light))
+                        Toast.makeText(this@BudgetSettingActivity, "预算已超限！", Toast.LENGTH_SHORT).show()
+                    } else {
+                        tvRemaining.setTextColor(resources.getColor(android.R.color.black))
+                    }
+                } ?: run {
+                    // 当月无预算数据时的默认显示
+                    tvSpent.text = "已支出：¥0.00"
+                    tvRemaining.text = "剩余预算：¥0.00"
+                    etTotalBudget.setText("") // 清空输入框
                 }
-            } ?: run {
-                // 当月无预算数据时的默认显示
+            } catch (e: Exception) {
+                e.printStackTrace()
+                Toast.makeText(this@BudgetSettingActivity, "加载预算失败：${e.message}", Toast.LENGTH_SHORT).show()
+                // 兜底显示默认值
                 tvSpent.text = "已支出：¥0.00"
                 tvRemaining.text = "剩余预算：¥0.00"
-                etTotalBudget.setText("") // 清空输入框
             }
         }
     }
 
     /**
-     * 保存/更新预算
+     * 保存/更新预算（增强容错）
      */
     private fun saveBudget() {
         // 1. 校验输入
@@ -108,7 +127,7 @@ class BudgetSettingActivity : AppCompatActivity() {
         val totalBudget = try {
             budgetStr.toFloat()
         } catch (e: NumberFormatException) {
-            Toast.makeText(this, "请输入有效的数字", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "请输入有效的数字（如 1000.00）", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -120,36 +139,40 @@ class BudgetSettingActivity : AppCompatActivity() {
 
         // 4. 协程中执行数据库操作
         lifecycleScope.launch {
-            val existingBudget = budgetDao.getBudgetByMonth(currentMonth)
-            if (existingBudget != null) {
-                // 补充updatedBudget的定义，基于现有预算进行更新
-                val updatedBudget = existingBudget.copy(
-                    totalBudget = totalBudget
-                )
-                val updateCount = budgetDao.updateBudget(updatedBudget)
-                if (updateCount > 0) {
-                    Toast.makeText(this@BudgetSettingActivity, "预算更新成功", Toast.LENGTH_SHORT).show()
+            try {
+                val existingBudget = budgetDao.getBudgetByMonth(currentMonth)
+                if (existingBudget != null) {
+                    // 更新现有预算
+                    val updatedBudget = existingBudget.copy(
+                        totalBudget = totalBudget
+                    )
+                    val updateCount = budgetDao.updateBudget(updatedBudget)
+                    if (updateCount > 0) {
+                        Toast.makeText(this@BudgetSettingActivity, "预算更新成功", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this@BudgetSettingActivity, "预算更新失败（无数据可更）", Toast.LENGTH_SHORT).show()
+                    }
                 } else {
-                    Toast.makeText(this@BudgetSettingActivity, "预算更新失败", Toast.LENGTH_SHORT).show()
+ 
+                    val newBudget = Budget(
+                        month = currentMonth,
+                        totalBudget = totalBudget,
+                        usedAmount = 0f
+                    )
+                    val insertId = budgetDao.insertBudget(newBudget)
+                    if (insertId > 0) {
+                        Toast.makeText(this@BudgetSettingActivity, "预算保存成功", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this@BudgetSettingActivity, "预算保存失败（插入ID无效）", Toast.LENGTH_SHORT).show()
+                    }
                 }
-            }
-            else {
-                // 无预算：插入新预算（usedAmount默认0）
-                val newBudget = Budget(
-                    month = currentMonth,
-                    totalBudget = totalBudget
-                    // id自增、usedAmount默认0，无需手动传
-                )
-                val insertId = budgetDao.insertBudget(newBudget)
-                if (insertId > 0) {
-                    Toast.makeText(this@BudgetSettingActivity, "预算保存成功", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(this@BudgetSettingActivity, "预算保存失败", Toast.LENGTH_SHORT).show()
-                }
-            }
 
-            // 5. 重新加载数据，刷新UI
-            loadBudgetData()
+                // 5. 重新加载数据，刷新UI
+                loadBudgetData()
+            } catch (e: Exception) {
+                e.printStackTrace()
+                Toast.makeText(this@BudgetSettingActivity, "保存预算失败：${e.message}", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 }

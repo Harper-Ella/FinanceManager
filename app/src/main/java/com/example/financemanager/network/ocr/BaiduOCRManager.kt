@@ -9,11 +9,10 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.*
 
-class BaiduOCRManager {
+class BaiduOCRManager(appId: String, apiKey: String, secretKey: String) {
     // 补充：OCRActivity中调用的时间格式化常量
     val DATETIME_FORMAT = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
 
-    // 百度OCR密钥（替换为你在百度AI控制台的实际密钥）
     private val apiKey = "O43n0e2FCU2mwyTU4QucolgS"
     private val secretKey = "VMTa7sU8HtPFF9ynDPCw1Jj8RJ3xiNoy"
 

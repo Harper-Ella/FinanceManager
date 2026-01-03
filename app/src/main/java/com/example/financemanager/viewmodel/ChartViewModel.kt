@@ -14,26 +14,26 @@ import java.util.Date
 class ChartViewModel : ViewModel() {
     private val repository = FinanceRepository()
 
-    // 收支统计数据（用于饼图）
+    // 收支统计数据（将Float改为Double，匹配Record的amount类型）
     data class IncomeExpenseStat(
-        val totalIncome: Float,      // 总收入
-        val totalExpense: Float,     // 总支出
-        val balance: Float,          // 结余（收入-支出）
-        val expenseByCategory: Map<String, Float> // 支出分类统计
+        val totalIncome: Double,      // 总收入
+        val totalExpense: Double,     // 总支出
+        val balance: Double,          // 结余（收入-支出）
+        val expenseByCategory: Map<String, Double> // 支出分类统计
     )
 
-    // 趋势数据（用于折线图）
+    // 趋势数据（将Float改为Double）
     data class TrendData(
         val dates: List<String>,     // 日期列表
-        val incomeList: List<Float>, // 每日收入
-        val expenseList: List<Float> // 每日支出
+        val incomeList: List<Double>, // 每日收入
+        val expenseList: List<Double> // 每日支出
     )
 
-    // 统计数据LiveData（对外暴露不可变）
+    // 统计数据LiveData（类型同步改为Double）
     private val _statData = MutableLiveData<IncomeExpenseStat>()
     val statData: LiveData<IncomeExpenseStat> = _statData
 
-    // 趋势数据LiveData（对外暴露不可变）
+    // 趋势数据LiveData（类型同步改为Double）
     private val _trendData = MutableLiveData<TrendData>()
     val trendData: LiveData<TrendData> = _trendData
 
@@ -65,16 +65,16 @@ class ChartViewModel : ViewModel() {
      * 计算收支统计数据（饼图用）
      */
     private fun calculateStatData(records: List<Record>) {
-        var totalIncome = 0f
-        var totalExpense = 0f
-        val expenseByCategory = mutableMapOf<String, Float>()
+        var totalIncome = 0.0 // 改为Double
+        var totalExpense = 0.0 // 改为Double
+        val expenseByCategory = mutableMapOf<String, Double>()
 
         records.forEach { record ->
             when (record.type) {
-                1 -> totalIncome += record.amount // 收入
+                1 -> totalIncome += record.amount // 直接用Double的+=
                 0 -> { // 支出
                     totalExpense += record.amount
-                    expenseByCategory[record.category] = expenseByCategory.getOrDefault(record.category, 0f) + record.amount
+                    expenseByCategory[record.category] = expenseByCategory.getOrDefault(record.category, 0.0) + record.amount
                 }
             }
         }
@@ -94,8 +94,8 @@ class ChartViewModel : ViewModel() {
      */
     private fun calculateTrendData(records: List<Record>, startDate: Date, endDate: Date) {
         val dates = mutableListOf<String>()
-        val incomeList = mutableListOf<Float>()
-        val expenseList = mutableListOf<Float>()
+        val incomeList = mutableListOf<Double>() // 改为Double
+        val expenseList = mutableListOf<Double>() // 改为Double
 
         // 生成日期列表（从startDate到endDate）
         val calendar = Calendar.getInstance().apply { time = startDate }
@@ -104,10 +104,10 @@ class ChartViewModel : ViewModel() {
             calendar.add(Calendar.DAY_OF_YEAR, 1)
         }
 
-        // 初始化每日收支为0
+        // 初始化每日收支为0.0
         repeat(dates.size) {
-            incomeList.add(0f)
-            expenseList.add(0f)
+            incomeList.add(0.0)
+            expenseList.add(0.0)
         }
 
         // 统计每日收支
@@ -116,8 +116,8 @@ class ChartViewModel : ViewModel() {
             val index = dates.indexOf(recordDateStr)
             if (index != -1) {
                 when (record.type) {
-                    1 -> incomeList[index] += record.amount
-                    0 -> expenseList[index] += record.amount
+                    1 -> incomeList[index] += record.amount // Double的+=
+                    0 -> expenseList[index] += record.amount // Double的+=
                 }
             }
         }

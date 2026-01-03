@@ -59,118 +59,146 @@
 
     </androidx.cardview.widget.CardView>
 
-    <!-- 快捷功能按钮 -->
+    <!-- 快捷功能按钮（修改：weightSum改为5，新增预算设置按钮） -->
     <LinearLayout
         android:id="@+id/ll_functions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"
         android:orientation="horizontal"
-        android:weightSum="4"
-        app:layout_constraintTop_toBottomOf="@+id/card_balance">
+        android:weightSum="5"
+    app:layout_constraintTop_toBottomOf="@+id/card_balance">
 
-        <LinearLayout
-            android:layout_width="0dp"
+    <!-- 记账 -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:onClick="onAddRecordClick"
+        tools:ignore="OnClick">
+
+        <ImageView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:src="@drawable/ic_add_record" />
+
+        <TextView
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:onClick="onAddRecordClick"
-            tools:ignore="OnClick">
+            android:layout_marginTop="8dp"
+            android:text="记账"
+            android:textSize="14sp" />
 
-            <ImageView
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:src="@drawable/ic_add_record" />
+    </LinearLayout>
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="记账"
-                android:textSize="14sp" />
+    <!-- 图表 -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:onClick="onChartClick"
+        tools:ignore="OnClick">
 
-        </LinearLayout>
+        <ImageView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:src="@drawable/ic_chart" />
 
-        <LinearLayout
-            android:layout_width="0dp"
+        <TextView
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:onClick="onChartClick"
-            tools:ignore="OnClick">
+            android:layout_marginTop="8dp"
+            android:text="图表"
+            android:textSize="14sp" />
 
-            <ImageView
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:src="@drawable/ic_chart" />
+    </LinearLayout>
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="图表"
-                android:textSize="14sp" />
+    <!-- 新增：预算设置按钮 -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:onClick="onBudgetSettingClick"
+    tools:ignore="OnClick">
 
-        </LinearLayout>
+    <ImageView
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:src="@drawable/ic_budget" /> <!-- 预算图标 -->
 
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:onClick="onOcrClick"
-            tools:ignore="OnClick">
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="预算设置"
+        android:textSize="14sp" />
 
-            <ImageView
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:src="@drawable/ic_ocr" />
+</LinearLayout>
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="小票识别"
-                android:textSize="14sp" />
+    <!-- 小票识别 -->
+<LinearLayout
+android:layout_width="0dp"
+android:layout_height="wrap_content"
+android:layout_weight="1"
+android:gravity="center"
+android:orientation="vertical"
+android:onClick="onOcrClick"
+tools:ignore="OnClick">
 
-        </LinearLayout>
+<ImageView
+    android:layout_width="48dp"
+    android:layout_height="48dp"
+    android:src="@drawable/ic_ocr" />
 
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:onClick="onExchangeClick"
-            tools:ignore="OnClick">
+<TextView
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:text="小票识别"
+    android:textSize="14sp" />
 
-            <ImageView
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:src="@drawable/ic_exchange" />
+</LinearLayout>
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="汇率换算"
-                android:textSize="14sp" />
+    <!-- 汇率换算 -->
+<LinearLayout
+android:layout_width="0dp"
+android:layout_height="wrap_content"
+android:layout_weight="1"
+android:gravity="center"
+android:orientation="vertical"
+android:onClick="onExchangeClick"
+tools:ignore="OnClick">
 
-        </LinearLayout>
+<ImageView
+    android:layout_width="48dp"
+    android:layout_height="48dp"
+    android:src="@drawable/ic_exchange" />
+
+<TextView
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:text="汇率换算"
+    android:textSize="14sp" />
+
+</LinearLayout>
 
     </LinearLayout>
 
     <!-- 更多功能列表 -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rv_more_functions"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="16dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/ll_functions" />
+<androidx.recyclerview.widget.RecyclerView
+android:id="@+id/rv_more_functions"
+android:layout_width="match_parent"
+android:layout_height="0dp"
+android:layout_marginHorizontal="16dp"
+android:layout_marginTop="16dp"
+app:layout_constraintBottom_toBottomOf="parent"
+app:layout_constraintTop_toBottomOf="@+id/ll_functions" />
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>

@@ -2,6 +2,7 @@ package com.example.financemanager.ui.ocr
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
@@ -12,6 +13,7 @@ import android.provider.MediaStore
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.ViewModelProvider
 import com.example.financemanager.databinding.ActivityOcrBinding
 import com.example.financemanager.data.model.Record
@@ -32,18 +34,21 @@ class OCRActivity : AppCompatActivity() {
     private lateinit var binding: ActivityOcrBinding
     private lateinit var recordViewModel: RecordViewModel
     private lateinit var budgetViewModel: BudgetViewModel
-    private val baiduOCRManager = BaiduOCRManager()
+    // 🔥 修复1：改为懒加载（避免提前初始化时未传入凭证）
+    private val baiduOCRManager: BaiduOCRManager by lazy {
+        BaiduOCRManager(
+            appId = "121650104",
+            apiKey = "O43n0e2FCU2mwyTU4QucoIgS",
+            secretKey = "VMTa7sU8HPFF9ynDPCw1j8Rj3xiNoy"
+        )
+    }
     private var selectedBitmap: Bitmap? = null
-    private var recognizedAmount: Float = 0f
+    private var recognizedAmount: Double = 0.0
     private var recognizedTime: String = ""
 
-    // 补充：时间格式化常量（解决DATETIME_FORMAT未定义）
-    private val DATETIME_FORMAT = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+    private lateinit var cameraPermissionLauncher: ActivityResultLauncher<String>
+    private lateinit var mediaPermissionLauncher: ActivityResultLauncher<String>
 
-    // 权限请求Launcher
-    private lateinit var permissionLauncher: ActivityResultLauncher<Array<String>>
-
-    // 拍照Launcher
     private val cameraLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
             val bitmap = getBitmapFromExtras(result.data?.extras)
@@ -51,11 +56,10 @@ class OCRActivity : AppCompatActivity() {
                 selectedBitmap = it
                 binding.ivPreview.setImageBitmap(it)
                 recognizeReceipt(it)
-            }
+            } ?: ToastUtils.showShort("拍照失败，无法获取图片")
         }
     }
 
-    // 选图Launcher
     private val galleryLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
             val uri = result.data?.data
@@ -66,12 +70,13 @@ class OCRActivity : AppCompatActivity() {
                     binding.ivPreview.setImageBitmap(bitmap)
                     recognizeReceipt(bitmap)
                 } catch (e: IOException) {
-                    e.printStackTrace()
-                    ToastUtils.showShort("图片加载失败")
+                    ToastUtils.showShort("图片加载失败：${e.localizedMessage}")
                 }
-            }
+            } ?: ToastUtils.showShort("未选择图片")
         }
     }
+
+    private val DATETIME_FORMAT = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,39 +86,47 @@ class OCRActivity : AppCompatActivity() {
         recordViewModel = ViewModelProvider(this)[RecordViewModel::class.java]
         budgetViewModel = ViewModelProvider(this)[BudgetViewModel::class.java]
 
-        registerPermissionLauncher()
+
+        registerPermissionLaunchers()
         initButtons()
     }
 
-    private fun registerPermissionLauncher() {
-        permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
-            val cameraGranted = permissions[Manifest.permission.CAMERA] ?: false
-            val storageGranted = permissions[Manifest.permission.WRITE_EXTERNAL_STORAGE] ?: false
-
-            if (cameraGranted && storageGranted) {
-                permissionAction?.invoke()
+    private fun registerPermissionLaunchers() {
+        cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            if (isGranted) {
+                launchCamera()
             } else {
-                ToastUtils.showShort("需要相机和存储权限才能使用该功能")
+                ToastUtils.showShort("相机权限被拒绝，无法拍照，请前往设置开启")
+                if (!ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.CAMERA)) {
+                    goToAppSettings()
+                }
             }
-            permissionAction = null
+        }
+
+        mediaPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            if (isGranted) {
+                launchGallery()
+            } else {
+                val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    Manifest.permission.READ_MEDIA_IMAGES
+                } else {
+                    Manifest.permission.READ_EXTERNAL_STORAGE
+                }
+                ToastUtils.showShort("访问图片权限被拒绝，无法选图，请前往设置开启")
+                if (!ActivityCompat.shouldShowRequestPermissionRationale(this, permission)) {
+                    goToAppSettings()
+                }
+            }
         }
     }
 
-    private var permissionAction: (() -> Unit)? = null
-
     private fun initButtons() {
         binding.btnTakePhoto.setOnClickListener {
-            requestCameraStoragePermission {
-                val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-                cameraLauncher.launch(intent)
-            }
+            checkAndRequestCameraPermission()
         }
 
         binding.btnSelectPhoto.setOnClickListener {
-            requestCameraStoragePermission {
-                val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
-                galleryLauncher.launch(intent)
-            }
+            checkAndRequestMediaPermission()
         }
 
         binding.btnConfirmRecord.setOnClickListener {
@@ -122,11 +135,11 @@ class OCRActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            // 处理时间（改用本地DATETIME_FORMAT）
             val recordDateTime = if (recognizedTime.isNotEmpty()) {
                 try {
                     DATETIME_FORMAT.parse(recognizedTime) ?: Date()
                 } catch (e: Exception) {
+                    e.printStackTrace()
                     Date()
                 }
             } else {
@@ -140,37 +153,87 @@ class OCRActivity : AppCompatActivity() {
                 category = "餐饮",
                 remark = "小票识别记账",
                 recordTime = recordDateTime,
-                month = recordMonth
+                month = recordMonth,
+                createTime = Date()
             )
 
             recordViewModel.addRecord(record, onSuccess = {
-                budgetViewModel.updateUsedAmount(recognizedAmount)
+                CoroutineScope(Dispatchers.IO).launch {
+                    budgetViewModel.updateUsedAmount(recognizedAmount.toFloat())
+                }
                 ToastUtils.showShort("记账成功")
                 finish()
             })
         }
     }
 
-    private fun requestCameraStoragePermission(onGranted: () -> Unit) {
-        permissionAction = onGranted
-        permissionLauncher.launch(
-            arrayOf(Manifest.permission.CAMERA, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        )
+    private fun checkAndRequestCameraPermission() {
+        when {
+            ActivityCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED -> {
+                launchCamera()
+            }
+            else -> {
+                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            }
+        }
     }
 
-    /**
-     * 修复：移除extractReceiptInfo，直接使用recognizeReceipt返回的ReceiptInfo
-     */
+    private fun checkAndRequestMediaPermission() {
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+
+        when {
+            ActivityCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED -> {
+                launchGallery()
+            }
+            else -> {
+                mediaPermissionLauncher.launch(permission)
+            }
+        }
+    }
+
+    private fun launchCamera() {
+        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+        if (intent.resolveActivity(packageManager) != null) {
+            cameraLauncher.launch(intent)
+        } else {
+            ToastUtils.showShort("未找到相机应用")
+        }
+    }
+
+    private fun launchGallery() {
+        val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+        if (intent.resolveActivity(packageManager) != null) {
+            galleryLauncher.launch(intent)
+        } else {
+            ToastUtils.showShort("未找到相册应用")
+        }
+    }
+
+    private fun goToAppSettings() {
+        val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        val uri = Uri.fromParts("package", packageName, null)
+        intent.data = uri
+        startActivity(intent)
+        ToastUtils.showShort("请在设置中开启所需权限")
+    }
+
     private fun recognizeReceipt(bitmap: Bitmap) {
         CoroutineScope(Dispatchers.IO).launch {
-            // 直接获取ReceiptInfo（假设BaiduOCRManager.recognizeReceipt返回该类型）
             val receiptInfo = baiduOCRManager.recognizeReceipt(bitmap)
-            recognizedAmount = receiptInfo.amount
+            recognizedAmount = receiptInfo.amount.toDouble()
             recognizedTime = receiptInfo.time
 
             withContext(Dispatchers.Main) {
-                binding.tvAmountResult.text = "金额：¥${"%.2f".format(recognizedAmount)}"
-                binding.tvTimeResult.text = "时间：${if (recognizedTime.isNotEmpty()) recognizedTime else "未识别"}"
+                binding.tvAmountResult.text = String.format(Locale.getDefault(), "金额：¥%.2f", recognizedAmount)
+                binding.tvTimeResult.text = if (recognizedTime.isNotEmpty()) {
+                    "时间：$recognizedTime"
+                } else {
+                    "时间：未识别"
+                }
 
                 if (recognizedAmount <= 0) {
                     ToastUtils.showShort("未识别到金额，请重试")
@@ -180,13 +243,18 @@ class OCRActivity : AppCompatActivity() {
     }
 
     @SuppressLint("NewApi")
-    private fun getBitmapFromExtras(extras: android.os.Bundle?): Bitmap? {
+    private fun getBitmapFromExtras(extras: Bundle?): Bitmap? {
         extras ?: return null
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            extras.getParcelable("data", Bitmap::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            extras.getParcelable("data") as? Bitmap
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                extras.getParcelable("data", Bitmap::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                extras.getParcelable("data") as? Bitmap
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
         }
     }
 
@@ -195,7 +263,9 @@ class OCRActivity : AppCompatActivity() {
     private fun getBitmapFromUri(uri: Uri): Bitmap {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val source = ImageDecoder.createSource(contentResolver, uri)
-            ImageDecoder.decodeBitmap(source)
+            ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
         } else {
             @Suppress("DEPRECATION")
             MediaStore.Images.Media.getBitmap(contentResolver, uri)

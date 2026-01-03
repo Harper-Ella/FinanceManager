@@ -15,12 +15,12 @@ import java.util.concurrent.TimeUnit
  */
 object RetrofitClient {
     // ========== 常量配置（规范命名+精简） ==========
-    // 超时时间（秒）- 全大写+下划线命名（符合Kotlin常量规范）
+
     private const val TIMEOUT_SECONDS = 10L
 
-    // 预设BaseUrl（统一管理，方便维护）
-    const val BASE_URL_EXCHANGE = "https://v.juhe.cn/exchange/" // 聚合数据-汇率
-    const val BASE_URL_OCR = "https://aip.baidubce.com/" // 百度OCR
+
+    const val BASE_URL_EXCHANGE =  "http://op.juhe.cn/onebox/"// 聚合数据-汇率（测试成功的地址）
+    const val BASE_URL_OCR = "https://aip.baidubce.com/" // 百度OCR（保持不变）
 
     // ========== Gson配置（优化：避免空值解析崩溃） ==========
     private val gson: Gson by lazy {
@@ -43,17 +43,14 @@ object RetrofitClient {
         }
     }
 
-    // ========== OkHttp客户端（优化：增强稳定性） ==========
+    // ========== OkHttp客户端（优化：增强稳定性+支持HTTP明文） ==========
     private val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .addInterceptor(loggingInterceptor)
-            // 超时配置（统一管理）
             .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            // 优化：防止网络抖动导致的重复请求
             .retryOnConnectionFailure(true)
-            // 优化：禁用缓存（适配实时接口如汇率/OCR）
             .cache(null)
             .build()
     }
@@ -76,12 +73,12 @@ object RetrofitClient {
 
     // ========== 快捷方法（简化调用，无冗余） ==========
     /**
-     * 创建汇率接口Service
+     * 创建汇率接口Service（使用新的正确BaseUrl）
      */
     fun <T> createExchangeService(clazz: Class<T>): T = createService(clazz, BASE_URL_EXCHANGE)
 
     /**
-     * 创建OCR接口Service
+     * 创建OCR接口Service（保持不变）
      */
     fun <T> createOcrService(clazz: Class<T>): T = createService(clazz, BASE_URL_OCR)
 }

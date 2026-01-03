@@ -92,11 +92,11 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
         android:text="点击选择时间"
+        android:textColor="#666666"
         android:textSize="16sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toEndOf="@+id/tv_time_label"
-        app:layout_constraintTop_toTopOf="@+id/tv_time_label"
-        android:onClick="onTimeSelectClick" />
+        app:layout_constraintTop_toTopOf="@+id/tv_time_label" />
 
     <!-- 提交按钮 -->
     <Button
@@ -110,6 +110,7 @@
         android:textSize="18sp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/tv_time_label" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

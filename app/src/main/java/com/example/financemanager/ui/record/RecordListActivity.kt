@@ -11,9 +11,9 @@ import com.example.financemanager.viewmodel.RecordViewModel
 import com.example.financemanager.utils.DateUtils
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
-import java.util.Locale
+import android.view.View
+import androidx.lifecycle.Observer
 
-// 唯一的RecordAdapter定义
 class RecordAdapter : ListAdapter<Record, RecordAdapter.RecordViewHolder>(RecordDiffCallback()) {
 
     inner class RecordViewHolder(private val binding: ItemRecordBinding) :
@@ -56,7 +56,6 @@ class RecordAdapter : ListAdapter<Record, RecordAdapter.RecordViewHolder>(Record
     }
 }
 
-// RecordListActivity主类
 class RecordListActivity : AppCompatActivity() {
     private lateinit var binding: ActivityRecordListBinding
     private lateinit var recordViewModel: RecordViewModel
@@ -82,13 +81,14 @@ class RecordListActivity : AppCompatActivity() {
     }
 
     private fun observeRecords() {
-        recordViewModel.getAllRecords().observe(this) { records ->
+        // 使用显式的Observer避免生命周期问题
+        recordViewModel.getAllRecords().observe(this, Observer { records ->
             recordAdapter.submitList(records)
             binding.tvEmpty.visibility = if (records.isNullOrEmpty()) {
-                android.view.View.VISIBLE
+                View.VISIBLE
             } else {
-                android.view.View.GONE
+                View.GONE
             }
-        }
+        })
     }
 }

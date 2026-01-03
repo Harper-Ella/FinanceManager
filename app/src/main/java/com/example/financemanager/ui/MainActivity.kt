@@ -26,7 +26,7 @@ class MainActivity : AppCompatActivity() {
 
     // 更多功能列表数据
     private val moreFunctions = listOf(
-        FunctionItem("预算设置", R.drawable.ic_budget) { startActivity(Intent(this, BudgetSettingActivity::class.java)) },
+        FunctionItem("预算设置", R.drawable.ic_budget) { openBudgetSetting() }, // 统一跳转方法
         FunctionItem("记账记录", R.drawable.ic_record_list) { startActivity(Intent(this, RecordListActivity::class.java)) },
         FunctionItem("数据导出", R.drawable.ic_export) { startActivity(Intent(this, ExportActivity::class.java)) },
         FunctionItem("汇率换算", R.drawable.ic_exchange) { startActivity(Intent(this, ExchangeActivity::class.java)) }
@@ -48,11 +48,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun initRecyclerView() {
-        var adapter = MoreFunctionAdapter(moreFunctions)
+        // 修复：变量名改为val（不可变），符合kotlin规范
+        val adapter = MoreFunctionAdapter(moreFunctions)
         binding.rvMoreFunctions.apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
-            adapter = adapter
+            this.adapter = adapter
             addItemDecoration(DividerItemDecoration(this@MainActivity, LinearLayoutManager.VERTICAL))
+        }
+    }
+
+    // 统一的预算设置页面跳转方法（复用）
+    private fun openBudgetSetting() {
+        try {
+            startActivity(Intent(this, BudgetSettingActivity::class.java))
+        } catch (e: Exception) {
+            ToastUtils.showShort("打开预算设置失败：${e.message ?: "未知错误"}")
+            e.printStackTrace()
         }
     }
 
@@ -66,17 +77,24 @@ class MainActivity : AppCompatActivity() {
                 if (budgetViewModel.isOverBudget.value == true) {
                     ToastUtils.showShort("本月预算已超支！")
                 }
+            } ?: run {
+                // 空值兜底：无预算时显示默认文案
+                binding.tvBudgetStatus.text = "本月预算：未设置"
             }
         }
 
         // 加载收支统计（计算余额）
         chartViewModel.loadMonthStat()
         chartViewModel.statData.observe(this) { stat ->
-            binding.tvBalance.text = "¥${"%.2f".format(stat.balance)}"
+            stat?.let {
+                binding.tvBalance.text = "¥${"%.2f".format(it.balance)}"
+            } ?: run {
+                binding.tvBalance.text = "¥0.00"
+            }
         }
     }
 
-    // 快捷功能点击事件
+    // 快捷功能点击事件（XML中绑定的方法）
     fun onAddRecordClick(view: android.view.View) {
         startActivity(Intent(this, AddRecordActivity::class.java))
     }
@@ -91,6 +109,11 @@ class MainActivity : AppCompatActivity() {
 
     fun onExchangeClick(view: android.view.View) {
         startActivity(Intent(this, ExchangeActivity::class.java))
+    }
+
+    // 新增：XML中绑定的预算设置点击方法（可选）
+    fun onBudgetSettingClick(view: android.view.View) {
+        openBudgetSetting()
     }
 
     // 功能列表项数据类

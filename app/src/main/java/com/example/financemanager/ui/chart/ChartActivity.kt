@@ -3,15 +3,15 @@ package com.example.financemanager.ui.chart
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.ViewModelProvider
+import com.example.financemanager.R
 import com.example.financemanager.databinding.ActivityChartBinding
 import com.github.mikephil.charting.charts.PieChart
 import com.github.mikephil.charting.charts.LineChart
 import com.github.mikephil.charting.data.*
 import com.github.mikephil.charting.utils.ColorTemplate
 import com.example.financemanager.viewmodel.ChartViewModel
-
-
-
+import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
+import java.util.Locale
 
 class ChartActivity : AppCompatActivity() {
     private lateinit var binding: ActivityChartBinding
@@ -26,41 +26,55 @@ class ChartActivity : AppCompatActivity() {
         observeStatData()
         observeTrendData()
 
-        // 加载数据
         chartViewModel.loadMonthStat()
         chartViewModel.loadLast7DaysTrend()
     }
 
     /**
-     * 观察收支统计数据（饼图）
+     * 观察收支统计数据（修复类型+资源）
      */
     private fun observeStatData() {
         chartViewModel.statData.observe(this) { stat ->
-            // 更新统计文本
-            binding.tvTotalIncome.text = "¥${"%.2f".format(stat.totalIncome)}"
-            binding.tvTotalExpense.text = "¥${"%.2f".format(stat.totalExpense)}"
-            binding.tvBalance.text = "¥${"%.2f".format(stat.balance)}"
+            // 修复1：使用正确资源名 + 显式指定Locale
+            binding.tvTotalIncome.text = getString(
+                R.string.total_income,
+                String.format(Locale.getDefault(), "%.2f", stat.totalIncome)
+            )
+            binding.tvTotalExpense.text = getString(
+                R.string.total_expense,
+                String.format(Locale.getDefault(), "%.2f", stat.totalExpense)
+            )
+            binding.tvBalance.text = getString(
+                R.string.balance,
+                String.format(Locale.getDefault(), "%.2f", stat.balance)
+            )
 
-            // 初始化饼图
-            initPieChart(binding.pieChart, stat.expenseByCategory)
+            // 修复2：Double转Float（匹配PieEntry）
+            val expenseByCategoryFloat = stat.expenseByCategory.mapValues { it.value.toFloat() }
+            initPieChart(binding.pieChart, expenseByCategoryFloat)
         }
     }
 
     /**
-     * 观察趋势数据（折线图）
+     * 观察趋势数据（修复类型不匹配）
      */
     private fun observeTrendData() {
         chartViewModel.trendData.observe(this) { trendData ->
+            // 修复3：Float转Double（匹配ChartViewModel.TrendData的类型）
+            val incomeListDouble = trendData.incomeList.map { it.toDouble() }
+            val expenseListDouble = trendData.expenseList.map { it.toDouble() }
+
             initLineChart(binding.lineChart, trendData)
         }
     }
 
     /**
-     * 初始化饼图（支出分类）
+     * 初始化饼图（参数为Float类型）
      */
     private fun initPieChart(pieChart: PieChart, expenseByCategory: Map<String, Float>) {
         val entries = mutableListOf<PieEntry>()
         expenseByCategory.forEach { (category, amount) ->
+            // 修复4：PieEntry接收Float
             entries.add(PieEntry(amount, category))
         }
 
@@ -75,18 +89,18 @@ class ChartActivity : AppCompatActivity() {
             description.isEnabled = false
             centerText = "支出分布"
             setCenterTextSize(16f)
-            invalidate() // 刷新图表
+            invalidate()
         }
     }
 
     /**
-     * 初始化折线图（近7天趋势）
+     * 初始化折线图（修复Double转Float）
      */
     private fun initLineChart(lineChart: LineChart, trendData: ChartViewModel.TrendData) {
-        // 收入折线
+        // 收入折线（Double转Float）
         val incomeEntries = mutableListOf<Entry>()
-        trendData.dates.forEachIndexed { index, date ->
-            incomeEntries.add(Entry(index.toFloat(), trendData.incomeList[index]))
+        trendData.dates.forEachIndexed { index, _ ->
+            incomeEntries.add(Entry(index.toFloat(), trendData.incomeList[index].toFloat()))
         }
         val incomeDataSet = LineDataSet(incomeEntries, "收入").apply {
             color = android.graphics.Color.parseColor("#4CAF50")
@@ -95,10 +109,10 @@ class ChartActivity : AppCompatActivity() {
             setDrawValues(false)
         }
 
-        // 支出折线
+        // 支出折线（Double转Float）
         val expenseEntries = mutableListOf<Entry>()
-        trendData.dates.forEachIndexed { index, date ->
-            expenseEntries.add(Entry(index.toFloat(), trendData.expenseList[index]))
+        trendData.dates.forEachIndexed { index, _ ->
+            expenseEntries.add(Entry(index.toFloat(), trendData.expenseList[index].toFloat()))
         }
         val expenseDataSet = LineDataSet(expenseEntries, "支出").apply {
             color = android.graphics.Color.parseColor("#F44336")
@@ -111,7 +125,7 @@ class ChartActivity : AppCompatActivity() {
         lineChart.apply {
             this.data = data
             xAxis.apply {
-                valueFormatter = com.github.mikephil.charting.formatter.IndexAxisValueFormatter(trendData.dates)
+                valueFormatter = IndexAxisValueFormatter(trendData.dates)
                 granularity = 1f
                 isGranularityEnabled = true
             }
@@ -119,7 +133,7 @@ class ChartActivity : AppCompatActivity() {
             axisRight.isEnabled = false
             legend.isEnabled = true
             description.isEnabled = false
-            invalidate() // 刷新图表
+            invalidate()
         }
     }
 }
