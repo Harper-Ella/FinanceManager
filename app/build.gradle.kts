@@ -49,6 +49,9 @@ android {
             force("com.google.guava:guava:32.1.3-android")
             force("org.jetbrains.kotlin:kotlin-stdlib:1.9.20")
             force("androidx.core:core-ktx:1.12.0")
+            // 新增：解决POI依赖冲突
+            force("org.apache.commons:commons-collections4:4.4")
+            force("org.apache.commons:commons-compress:1.24.0")
         }
     }
 }
@@ -70,18 +73,23 @@ dependencies {
     implementation("androidx.room:room-ktx:2.6.1")
     kapt("androidx.room:room-compiler:2.6.1")
 
-    // 网络（核心：统一OkHttp版本，避免冲突）
+    // 网络（修复OkHttp版本冲突：统一为3.14.9，兼容Retrofit 2.9.0）
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
-    implementation("com.squareup.okhttp3:okhttp:3.10.0")
-    implementation("com.squareup.okhttp3:logging-interceptor:3.10.0")
+    implementation("com.squareup.okhttp3:okhttp:3.14.9")
+    implementation("com.squareup.okhttp3:logging-interceptor:3.14.9")
 
     // 第三方库
     implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
-    implementation("org.apache.poi:poi-ooxml:5.2.5")
 
-    // 移除无效的百度SDK依赖（改用Retrofit调用API）
-    // implementation("com.baidu.aip:aip-ocr-android-sdk:4.16.14")
+    // Excel导出（修复exclude语法错误）
+    implementation("org.apache.poi:poi-ooxml:5.2.5") {
+        exclude(group = "org.apache.commons", module = "commons-collections4")
+        exclude(group = "org.apache.commons", module = "commons-compress")
+    }
+    implementation("org.apache.commons:commons-collections4:4.4")
+    implementation("org.apache.commons:commons-compress:1.24.0")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.15.2")
 
     // 测试依赖
     testImplementation("junit:junit:4.13.2")

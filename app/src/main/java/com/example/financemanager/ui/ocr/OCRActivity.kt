@@ -1,6 +1,7 @@
 package com.example.financemanager.ui.ocr
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -15,14 +16,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import com.example.financemanager.databinding.ActivityOcrBinding
 import com.example.financemanager.data.model.Record
 import com.example.financemanager.network.ocr.BaiduOCRManager
 import com.example.financemanager.utils.ToastUtils
 import com.example.financemanager.viewmodel.RecordViewModel
 import com.example.financemanager.viewmodel.BudgetViewModel
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -34,14 +36,15 @@ class OCRActivity : AppCompatActivity() {
     private lateinit var binding: ActivityOcrBinding
     private lateinit var recordViewModel: RecordViewModel
     private lateinit var budgetViewModel: BudgetViewModel
-    // 🔥 修复1：改为懒加载（避免提前初始化时未传入凭证）
+
     private val baiduOCRManager: BaiduOCRManager by lazy {
         BaiduOCRManager(
             appId = "121650104",
-            apiKey = "O43n0e2FCU2mwyTU4QucoIgS",
-            secretKey = "VMTa7sU8HPFF9ynDPCw1j8Rj3xiNoy"
+            apiKey = "O43n0e2FCU2mwyTU4QucolgS",
+            secretKey = "VMTa7sU8HtPFF9ynDPCw1Jj8RJ3xiNoy"
         )
     }
+
     private var selectedBitmap: Bitmap? = null
     private var recognizedAmount: Double = 0.0
     private var recognizedTime: String = ""
@@ -71,6 +74,7 @@ class OCRActivity : AppCompatActivity() {
                     recognizeReceipt(bitmap)
                 } catch (e: IOException) {
                     ToastUtils.showShort("图片加载失败：${e.localizedMessage}")
+                    e.printStackTrace()
                 }
             } ?: ToastUtils.showShort("未选择图片")
         }
@@ -85,7 +89,6 @@ class OCRActivity : AppCompatActivity() {
 
         recordViewModel = ViewModelProvider(this)[RecordViewModel::class.java]
         budgetViewModel = ViewModelProvider(this)[BudgetViewModel::class.java]
-
 
         registerPermissionLaunchers()
         initButtons()
@@ -157,13 +160,31 @@ class OCRActivity : AppCompatActivity() {
                 createTime = Date()
             )
 
-            recordViewModel.addRecord(record, onSuccess = {
-                CoroutineScope(Dispatchers.IO).launch {
-                    budgetViewModel.updateUsedAmount(recognizedAmount.toFloat())
+            // 核心修复：调用 ViewModel 中定义的 addRecord 重载方法（onResult 回调）
+            recordViewModel.addRecord(record) { isSuccess ->
+                if (isSuccess) {
+                    println("📌 OCR记账成功，金额：$recognizedAmount") // 日志：验证记账结果
+                    // 确保预算更新完成后再返回
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        budgetViewModel.updateUsedAmount(recognizedAmount.toFloat())
+                        println("📌 预算已用金额更新：+$recognizedAmount") // 日志：验证预算更新
+                        // 主线程返回结果
+                        withContext(Dispatchers.Main) {
+                            ToastUtils.showShort("记账成功")
+                            setResult(Activity.RESULT_OK)
+                            // 延迟finish，保证结果传递
+                            lifecycleScope.launch {
+                                delay(100)
+                                finish()
+                            }
+                        }
+                    }
+                } else {
+                    // 记账失败的处理
+                    ToastUtils.showShort("记账失败")
+                    println("📌 OCR记账失败：数据库插入失败")
                 }
-                ToastUtils.showShort("记账成功")
-                finish()
-            })
+            }
         }
     }
 
@@ -222,21 +243,31 @@ class OCRActivity : AppCompatActivity() {
     }
 
     private fun recognizeReceipt(bitmap: Bitmap) {
-        CoroutineScope(Dispatchers.IO).launch {
-            val receiptInfo = baiduOCRManager.recognizeReceipt(bitmap)
-            recognizedAmount = receiptInfo.amount.toDouble()
-            recognizedTime = receiptInfo.time
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val receiptInfo = baiduOCRManager.recognizeReceipt(bitmap)
+                recognizedAmount = receiptInfo.amount.toDouble()
+                recognizedTime = receiptInfo.time
+                println("📌 OCR识别结果：金额=$recognizedAmount，时间=$recognizedTime") // 日志：验证识别结果
 
-            withContext(Dispatchers.Main) {
-                binding.tvAmountResult.text = String.format(Locale.getDefault(), "金额：¥%.2f", recognizedAmount)
-                binding.tvTimeResult.text = if (recognizedTime.isNotEmpty()) {
-                    "时间：$recognizedTime"
-                } else {
-                    "时间：未识别"
+                withContext(Dispatchers.Main) {
+                    binding.tvAmountResult.text = String.format(Locale.getDefault(), "金额：¥%.2f", recognizedAmount)
+                    binding.tvTimeResult.text = if (recognizedTime.isNotEmpty()) {
+                        "时间：$recognizedTime"
+                    } else {
+                        "时间：未识别"
+                    }
+
+                    if (recognizedAmount <= 0) {
+                        ToastUtils.showShort("未识别到金额，请重试")
+                    }
                 }
-
-                if (recognizedAmount <= 0) {
-                    ToastUtils.showShort("未识别到金额，请重试")
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    ToastUtils.showShort("识别失败：${e.localizedMessage}")
+                    binding.tvAmountResult.text = "金额：未识别"
+                    binding.tvTimeResult.text = "时间：未识别"
                 }
             }
         }
@@ -270,5 +301,12 @@ class OCRActivity : AppCompatActivity() {
             @Suppress("DEPRECATION")
             MediaStore.Images.Media.getBitmap(contentResolver, uri)
         }
+    }
+
+    // 回收Bitmap，避免内存泄漏
+    override fun onDestroy() {
+        super.onDestroy()
+        selectedBitmap?.recycle()
+        selectedBitmap = null
     }
 }

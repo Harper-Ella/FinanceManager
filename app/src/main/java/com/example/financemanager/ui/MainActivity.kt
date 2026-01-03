@@ -2,6 +2,8 @@ package com.example.financemanager.ui
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.DividerItemDecoration
@@ -24,12 +26,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var budgetViewModel: BudgetViewModel
     private lateinit var chartViewModel: ChartViewModel
 
-    // 更多功能列表数据
+    // 新增：新版Activity Result Launcher
+    private lateinit var budgetResultLauncher: ActivityResultLauncher<Intent>
+    private lateinit var ocrResultLauncher: ActivityResultLauncher<Intent>
+    private lateinit var recordResultLauncher: ActivityResultLauncher<Intent>
+
+    // 核心修改：移除更多功能列表中的“预算设置”和“汇率换算”，避免重复
     private val moreFunctions = listOf(
-        FunctionItem("预算设置", R.drawable.ic_budget) { openBudgetSetting() }, // 统一跳转方法
         FunctionItem("记账记录", R.drawable.ic_record_list) { startActivity(Intent(this, RecordListActivity::class.java)) },
-        FunctionItem("数据导出", R.drawable.ic_export) { startActivity(Intent(this, ExportActivity::class.java)) },
-        FunctionItem("汇率换算", R.drawable.ic_exchange) { startActivity(Intent(this, ExchangeActivity::class.java)) }
+        FunctionItem("数据导出", R.drawable.ic_export) { startActivity(Intent(this, ExportActivity::class.java)) }
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,7 +44,13 @@ class MainActivity : AppCompatActivity() {
 
         initViewModels()
         initRecyclerView()
+        // 初始化Result Launcher（必须在onCreate中）
+        initResultLaunchers()
         observeData()
+        // 新增：强制刷新预算数据（避免数据加载延迟）
+        binding.tvBudgetStatus.post {
+            budgetViewModel.loadCurrentMonthBudget()
+        }
     }
 
     private fun initViewModels() {
@@ -48,7 +59,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun initRecyclerView() {
-        // 修复：变量名改为val（不可变），符合kotlin规范
         val adapter = MoreFunctionAdapter(moreFunctions)
         binding.rvMoreFunctions.apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
@@ -57,10 +67,49 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // 统一的预算设置页面跳转方法（复用）
+    // 初始化新版Result Launcher（核心修复：移除已用金额显示）
+    private fun initResultLaunchers() {
+        // 预算设置返回后刷新
+        budgetResultLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                println("📌 预算设置返回，刷新预算数据") // 日志：验证是否触发
+                // 强制刷新+重新赋值（仅显示总预算）
+                budgetViewModel.loadCurrentMonthBudget()
+                binding.tvBudgetStatus.post {
+                    budgetViewModel.currentBudget.value?.let {
+                        val total = String.format("%.2f", it.totalBudget)
+                        binding.tvBudgetStatus.text = "本月预算：¥$total" // 移除已用金额
+                    } ?: run {
+                        binding.tvBudgetStatus.text = "本月预算：未设置"
+                    }
+                }
+            }
+        }
+
+        // OCR记账返回后刷新
+        ocrResultLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                println("📌 OCR记账返回，刷新预算+余额") // 日志：验证是否触发
+                budgetViewModel.loadCurrentMonthBudget()
+                chartViewModel.loadMonthStat()
+            }
+        }
+
+        // 手动记账返回后刷新
+        recordResultLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                println("📌 手动记账返回，刷新预算+余额") // 日志：验证是否触发
+                budgetViewModel.loadCurrentMonthBudget()
+                chartViewModel.loadMonthStat()
+            }
+        }
+    }
+
+    // 统一跳转：使用新版Launcher
     private fun openBudgetSetting() {
         try {
-            startActivity(Intent(this, BudgetSettingActivity::class.java))
+            val intent = Intent(this, BudgetSettingActivity::class.java)
+            budgetResultLauncher.launch(intent) // 替换startActivityForResult
         } catch (e: Exception) {
             ToastUtils.showShort("打开预算设置失败：${e.message ?: "未知错误"}")
             e.printStackTrace()
@@ -68,22 +117,26 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun observeData() {
-        // 加载预算数据
+        // 加载预算数据（核心修改：移除已用金额显示）
         budgetViewModel.loadCurrentMonthBudget()
         budgetViewModel.currentBudget.observe(this) { budget ->
             budget?.let {
-                binding.tvBudgetStatus.text = "本月预算：¥${it.totalBudget}（已用¥${it.usedAmount}）"
-                // 超支提醒
+                // 格式化金额显示（仅保留总预算）
+                val total = String.format("%.2f", it.totalBudget)
+                // 强制更新UI（仅显示总预算，移除已用金额）
+                binding.tvBudgetStatus.text = "本月预算：¥$total"
+                println("📌 预算数据更新：总预算=$total") // 日志：验证数据是否变化
+
                 if (budgetViewModel.isOverBudget.value == true) {
                     ToastUtils.showShort("本月预算已超支！")
                 }
             } ?: run {
-                // 空值兜底：无预算时显示默认文案
                 binding.tvBudgetStatus.text = "本月预算：未设置"
+                println("📌 无预算数据") // 日志：验证无数据场景
             }
         }
 
-        // 加载收支统计（计算余额）
+        // 加载收支统计
         chartViewModel.loadMonthStat()
         chartViewModel.statData.observe(this) { stat ->
             stat?.let {
@@ -94,9 +147,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // 快捷功能点击事件（XML中绑定的方法）
+    // 快捷功能点击事件：使用新版Launcher
     fun onAddRecordClick(view: android.view.View) {
-        startActivity(Intent(this, AddRecordActivity::class.java))
+        val intent = Intent(this, AddRecordActivity::class.java)
+        recordResultLauncher.launch(intent)
     }
 
     fun onChartClick(view: android.view.View) {
@@ -104,14 +158,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun onOcrClick(view: android.view.View) {
-        startActivity(Intent(this, OCRActivity::class.java))
+        val intent = Intent(this, OCRActivity::class.java)
+        ocrResultLauncher.launch(intent)
     }
 
     fun onExchangeClick(view: android.view.View) {
         startActivity(Intent(this, ExchangeActivity::class.java))
     }
 
-    // 新增：XML中绑定的预算设置点击方法（可选）
     fun onBudgetSettingClick(view: android.view.View) {
         openBudgetSetting()
     }

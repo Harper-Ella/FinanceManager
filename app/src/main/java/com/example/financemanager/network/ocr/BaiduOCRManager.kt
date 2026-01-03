@@ -142,11 +142,12 @@ interface TokenService {
  * OCR识别接口（适配百度通用票据识别V1）
  */
 interface OcrService {
+    @FormUrlEncoded // 新增：表单提交
     @POST("rest/2.0/ocr/v1/receipt")
     suspend fun recognizeReceipt(
         @Query("access_token") accessToken: String,
-        @Query("image") image: String, // Base64编码的图片（URL编码后）
-        @Query("type") type: String = "receipt" // 通用票据类型
+        @Field("image") image: String,
+        @Field("type") type: String = "receipt"
     ): OcrReceiptResponse
 }
 
