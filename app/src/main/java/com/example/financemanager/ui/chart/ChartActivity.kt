@@ -31,6 +31,14 @@ class ChartActivity : AppCompatActivity() {
     }
 
     /**
+     * 页面返回时，通知主页面刷新（可选：如果需要主动触发）
+     */
+    override fun onBackPressed() {
+        setResult(RESULT_OK) // 标记返回结果为成功，触发主页面刷新
+        super.onBackPressed()
+    }
+
+    /**
      * 观察收支统计数据（修复类型+资源）
      */
     private fun observeStatData() {

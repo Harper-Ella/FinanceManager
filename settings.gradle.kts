@@ -1,13 +1,7 @@
 pluginManagement {
     repositories {
-        maven { setUrl("https://maven.aliyun.com/repository/central") }
-        maven { setUrl("https://maven.aliyun.com/repository/jcenter") }
-        maven { setUrl("https://maven.aliyun.com/repository/google") }
-        maven { setUrl("https://maven.aliyun.com/repository/gradle-plugin") }
-        maven { setUrl("https://maven.aliyun.com/repository/public") }
-        maven { setUrl("https://jitpack.io") }
-        maven { setUrl("https://maven.aliyun.com/nexus/content/groups/public/") }
-        maven { setUrl("https://maven.aliyun.com/nexus/content/repositories/jcenter") }
+
+        gradlePluginPortal()
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
@@ -15,25 +9,28 @@ pluginManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
+        // 阿里云镜像（加速国内下载）
+        maven("https://maven.aliyun.com/repository/public")
+        maven("https://maven.aliyun.com/repository/central")
+        maven("https://maven.aliyun.com/repository/google")
+        maven("https://maven.aliyun.com/repository/gradle-plugin")
+        // JitPack（MPAndroidChart依赖）
+        maven("https://jitpack.io")
+        // 官方仓库（兜底）
         mavenCentral()
-        gradlePluginPortal()
     }
 }
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        maven { setUrl("https://maven.aliyun.com/repository/central") }
-        maven { setUrl("https://maven.aliyun.com/repository/jcenter") }
-        maven { setUrl("https://maven.aliyun.com/repository/google") }
-        maven { setUrl("https://maven.aliyun.com/repository/gradle-plugin") }
-        maven { setUrl("https://maven.aliyun.com/repository/public") }
-        maven { setUrl("https://jitpack.io") }
+
         google()
+        maven("https://maven.aliyun.com/repository/public")
+        maven("https://jitpack.io")
         mavenCentral()
     }
 }
-
-
 
 rootProject.name = "FinanceManager"
 include(":app")

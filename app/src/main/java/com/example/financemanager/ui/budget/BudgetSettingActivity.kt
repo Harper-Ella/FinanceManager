@@ -7,11 +7,12 @@ import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.Observer
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.example.financemanager.R
-import com.example.financemanager.data.db.FinanceDatabase
-import com.example.financemanager.data.db.dao.BudgetDao
-import com.example.financemanager.data.model.Budget
+import com.example.financemanager.utils.DateUtils
+import com.example.financemanager.viewmodel.BudgetViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -19,33 +20,25 @@ import java.util.Date
 import java.util.Locale
 
 class BudgetSettingActivity : AppCompatActivity() {
-
     private lateinit var etTotalBudget: EditText
     private lateinit var tvSpent: TextView
     private lateinit var tvRemaining: TextView
     private lateinit var btnSave: Button
 
-    private lateinit var budgetDao: BudgetDao
     private lateinit var currentMonth: String
+    private lateinit var budgetViewModel: BudgetViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_budget_setting)
 
-        initViews()
-
-        // 修复：简化月份获取，增加日志
+        // 初始化ViewModel（避免单例，使用ViewModelProvider）
+        budgetViewModel = ViewModelProvider(this)[BudgetViewModel::class.java]
         currentMonth = SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())
-        println("📌 当前月份：$currentMonth")
 
-        val db = FinanceDatabase.getDatabase(applicationContext)
-        budgetDao = db.budgetDao()
-
-        loadBudgetData()
-
-        btnSave.setOnClickListener {
-            saveBudget()
-        }
+        initViews()
+        observeBudgetData() // 核心：实时观察预算变化
+        budgetViewModel.loadCurrentMonthBudget() // 初始加载
     }
 
     private fun initViews() {
@@ -54,43 +47,46 @@ class BudgetSettingActivity : AppCompatActivity() {
             tvSpent = findViewById(R.id.tv_spent_amount)
             tvRemaining = findViewById(R.id.tv_remaining_amount)
             btnSave = findViewById(R.id.btn_save_budget)
+
+            btnSave.setOnClickListener { saveBudget() }
         } catch (e: Exception) {
             Toast.makeText(this, "控件初始化失败：${e.message}", Toast.LENGTH_SHORT).show()
             e.printStackTrace()
         }
     }
 
-    private fun loadBudgetData() {
-        lifecycleScope.launch {
-            try {
-                val budget = budgetDao.getBudgetByMonth(currentMonth)
-                println("📌 加载预算数据：$budget") // 日志：验证数据库查询结果
+    /**
+     * 核心：实时观察预算数据，UI自动更新
+     */
+    private fun observeBudgetData() {
+        budgetViewModel.currentBudget.observe(this, Observer { budget ->
+            budget?.let {
+                etTotalBudget.setText(String.format("%.2f", it.totalBudget))
+                tvSpent.text = "已支出：¥${String.format("%.2f", it.usedAmount)}"
 
-                budget?.let {
-                    etTotalBudget.setText(String.format("%.2f", it.totalBudget))
-                    val usedAmount = it.usedAmount
-                    tvSpent.text = "已支出：¥${String.format("%.2f", usedAmount)}"
-                    val remaining = it.totalBudget - usedAmount
-                    tvRemaining.text = "剩余预算：¥${String.format("%.2f", remaining)}"
+                val remaining = it.totalBudget - it.usedAmount
+                tvRemaining.text = "剩余预算：¥${String.format("%.2f", remaining)}"
 
-                    if (remaining < 0) {
-                        tvRemaining.setTextColor(resources.getColor(android.R.color.holo_red_light))
-                        Toast.makeText(this@BudgetSettingActivity, "预算已超限！", Toast.LENGTH_SHORT).show()
-                    } else {
-                        tvRemaining.setTextColor(resources.getColor(android.R.color.black))
-                    }
-                } ?: run {
-                    tvSpent.text = "已支出：¥0.00"
-                    tvRemaining.text = "剩余预算：¥0.00"
-                    etTotalBudget.setText("")
+                // 超支提示
+                if (remaining < 0) {
+                    tvRemaining.setTextColor(resources.getColor(android.R.color.holo_red_light))
+                    Toast.makeText(this, "预算已超限！", Toast.LENGTH_SHORT).show()
+                } else {
+                    tvRemaining.setTextColor(resources.getColor(android.R.color.black))
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(this@BudgetSettingActivity, "加载预算失败：${e.message}", Toast.LENGTH_SHORT).show()
+            } ?: run {
                 tvSpent.text = "已支出：¥0.00"
                 tvRemaining.text = "剩余预算：¥0.00"
+                etTotalBudget.setText("")
             }
-        }
+        })
+
+        // 观察超支状态
+        budgetViewModel.isOverBudget.observe(this, Observer { isOver ->
+            if (isOver) {
+                Toast.makeText(this, "⚠️ 预算已超支！", Toast.LENGTH_SHORT).show()
+            }
+        })
     }
 
     private fun saveBudget() {
@@ -103,7 +99,7 @@ class BudgetSettingActivity : AppCompatActivity() {
         val totalBudget = try {
             budgetStr.toFloat()
         } catch (e: NumberFormatException) {
-            Toast.makeText(this, "请输入有效的数字（如 1000.00）", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "请输入有效的数字", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -112,48 +108,20 @@ class BudgetSettingActivity : AppCompatActivity() {
             return
         }
 
-        lifecycleScope.launch {
-            try {
-                val existingBudget = budgetDao.getBudgetByMonth(currentMonth)
-                var isSuccess = false
-                var operation = ""
-
-                if (existingBudget != null) {
-                    // 更新现有预算
-                    val updatedBudget = existingBudget.copy(totalBudget = totalBudget)
-                    val updateCount = budgetDao.updateBudget(updatedBudget)
-                    isSuccess = updateCount > 0
-                    operation = "更新"
-                    println("📌 预算更新行数：$updateCount") // 日志：验证更新结果
-                } else {
-                    // 创建新预算
-                    val newBudget = Budget(
-                        month = currentMonth,
-                        totalBudget = totalBudget,
-                        usedAmount = 0f
-                    )
-                    val insertId = budgetDao.insertBudget(newBudget)
-                    isSuccess = insertId > 0
-                    operation = "插入"
-                    println("📌 预算插入ID：$insertId") // 日志：验证插入结果
-                }
-
-                if (isSuccess) {
-                    Toast.makeText(this@BudgetSettingActivity, "预算${operation}成功", Toast.LENGTH_SHORT).show()
-                    setResult(Activity.RESULT_OK) // 确保返回结果
-                    // 延迟finish，保证结果传递
-                    lifecycleScope.launch {
-                        delay(100)
-                        finish()
-                    }
-                    loadBudgetData() // 刷新当前页面数据
-                } else {
-                    Toast.makeText(this@BudgetSettingActivity, "预算${operation}失败", Toast.LENGTH_SHORT).show()
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(this@BudgetSettingActivity, "保存预算失败：${e.message}", Toast.LENGTH_SHORT).show()
+        // 调用ViewModel设置预算（实时更新UI）
+        budgetViewModel.setMonthBudget(currentMonth, totalBudget) {
+            Toast.makeText(this, "预算设置成功", Toast.LENGTH_SHORT).show()
+            setResult(Activity.RESULT_OK)
+            lifecycleScope.launch {
+                delay(500)
+                finish()
             }
         }
+    }
+
+    // 页面恢复时刷新数据
+    override fun onResume() {
+        super.onResume()
+        budgetViewModel.loadCurrentMonthBudget()
     }
 }

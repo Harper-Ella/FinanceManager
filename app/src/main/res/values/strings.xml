@@ -5,4 +5,10 @@
     <string name="total_income">¥%1$s</string>
     <string name="total_expense">¥%1$s</string>
     <string name="balance">¥%1$s</string>
+        <!-- 预算相关 -->
+    <string name="monthly_budget_format">本月预算：¥%s</string>
+        <string name="monthly_budget_not_set">本月预算：未设置</string>
+        <!-- 余额相关 -->
+    <string name="current_balance_format">¥%s</string>
+
 </resources>
