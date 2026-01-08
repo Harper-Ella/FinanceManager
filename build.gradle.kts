@@ -5,6 +5,6 @@ plugins {
     id("org.jetbrains.kotlin.kapt") version "1.9.20" apply false
 }
 
-tasks.register("clean", Delete::class) {
+tasks.register<Delete>("clean") {
     delete(rootProject.buildDir)
 }

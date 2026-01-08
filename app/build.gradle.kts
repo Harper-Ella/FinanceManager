@@ -17,6 +17,9 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "LOG_DEBUG", "true")
+        buildConfigField("String", "ALIYUN_ACCESS_KEY_ID", "\"TMP.3KmMuYhLc4b8fPeBbeFzPibdCrS88pnhjCa979BdfXm5f7Pspkte3aYGUmFoxXqGSrS5WLMNZmmaXoBHDrtAxLkWRkosKo\"")
+        buildConfigField("String", "ALIYUN_ACCESS_KEY_SECRET", "\"l5geXeziEjCqeObltAaSMBnGfr2lxH\"")
+        multiDexEnabled = true
     }
 
     buildTypes {
@@ -26,6 +29,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // Release版建议移除硬编码，改为从安全存储读取
+            buildConfigField("boolean", "LOG_DEBUG", "false")
         }
     }
 
@@ -51,6 +56,9 @@ android {
             force("androidx.core:core-ktx:1.12.0")
             force("org.apache.commons:commons-collections4:4.4")
             force("org.apache.commons:commons-compress:1.24.0")
+            force("com.squareup.okhttp3:okhttp:4.12.0")
+
+
         }
     }
 }
@@ -61,32 +69,33 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.11.0")
     implementation("androidx.annotation:annotation:1.7.0")
+    // MultiDex依赖
+    implementation("androidx.multidex:multidex:2.0.1")
 
     // Lifecycle
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2")
-    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.6.2")
-    implementation("androidx.lifecycle:lifecycle-common-java8:2.6.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0")
+    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.7.0")
+    implementation("androidx.lifecycle:lifecycle-common-java8:2.7.0")
 
+    // 图片处理
+    implementation("com.alibaba:fastjson:2.0.48")
 
     // Room
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     kapt("androidx.room:room-compiler:2.6.1")
 
-    // 网络
+    // 网络库
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
-    implementation("com.squareup.okhttp3:okhttp:3.14.9")
-    implementation("com.squareup.okhttp3:logging-interceptor:3.14.9")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 
-    // 第三方库
-    implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
+    // 第三方图表库
+    implementation("com.github.PhilJay:MPAndroidChart:v3.1.0-alpha")
 
     // Excel导出
-    implementation("org.apache.poi:poi-ooxml:5.2.5") {
-        exclude(group = "org.apache.commons", module = "commons-collections4")
-        exclude(group = "org.apache.commons", module = "commons-compress")
-    }
+    implementation("org.apache.poi:poi-ooxml:5.2.5")
     implementation("org.apache.commons:commons-collections4:4.4")
     implementation("org.apache.commons:commons-compress:1.24.0")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.15.2")

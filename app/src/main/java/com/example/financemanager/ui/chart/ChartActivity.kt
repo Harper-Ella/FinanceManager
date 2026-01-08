@@ -12,6 +12,7 @@ import com.github.mikephil.charting.utils.ColorTemplate
 import com.example.financemanager.viewmodel.ChartViewModel
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
 import java.util.Locale
+import android.graphics.Color // 导入Color类
 
 class ChartActivity : AppCompatActivity() {
     private lateinit var binding: ActivityChartBinding
@@ -30,20 +31,19 @@ class ChartActivity : AppCompatActivity() {
         chartViewModel.loadLast7DaysTrend()
     }
 
-    /**
-     * 页面返回时，通知主页面刷新（可选：如果需要主动触发）
-     */
+    // 修复：重写已弃用方法的标注
+    @Deprecated("Deprecated in Java", ReplaceWith("super.onBackPressed()"))
     override fun onBackPressed() {
-        setResult(RESULT_OK) // 标记返回结果为成功，触发主页面刷新
+        setResult(RESULT_OK)
         super.onBackPressed()
     }
 
     /**
-     * 观察收支统计数据（修复类型+资源）
+     * 观察收支统计（包含小票支出的饼图展示）
      */
     private fun observeStatData() {
         chartViewModel.statData.observe(this) { stat ->
-            // 修复1：使用正确资源名 + 显式指定Locale
+            // 格式化显示金额（保留2位小数）
             binding.tvTotalIncome.text = getString(
                 R.string.total_income,
                 String.format(Locale.getDefault(), "%.2f", stat.totalIncome)
@@ -57,73 +57,79 @@ class ChartActivity : AppCompatActivity() {
                 String.format(Locale.getDefault(), "%.2f", stat.balance)
             )
 
-            // 修复2：Double转Float（匹配PieEntry）
+            // 转换为Float（适配PieEntry），保留小票支出分类
             val expenseByCategoryFloat = stat.expenseByCategory.mapValues { it.value.toFloat() }
             initPieChart(binding.pieChart, expenseByCategoryFloat)
         }
     }
 
     /**
-     * 观察趋势数据（修复类型不匹配）
+     * 观察趋势数据（包含小票支出的折线图展示）
      */
     private fun observeTrendData() {
         chartViewModel.trendData.observe(this) { trendData ->
-            // 修复3：Float转Double（匹配ChartViewModel.TrendData的类型）
-            val incomeListDouble = trendData.incomeList.map { it.toDouble() }
-            val expenseListDouble = trendData.expenseList.map { it.toDouble() }
-
             initLineChart(binding.lineChart, trendData)
         }
     }
 
     /**
-     * 初始化饼图（参数为Float类型）
+     * 初始化饼图（显示小票支出分类）
      */
     private fun initPieChart(pieChart: PieChart, expenseByCategory: Map<String, Float>) {
         val entries = mutableListOf<PieEntry>()
+        // 遍历所有支出分类（包含小票支出）
         expenseByCategory.forEach { (category, amount) ->
-            // 修复4：PieEntry接收Float
-            entries.add(PieEntry(amount, category))
+            if (amount > 0) { // 过滤金额为0的分类（优化显示）
+                entries.add(PieEntry(amount, category))
+            }
         }
 
         val dataSet = PieDataSet(entries, "支出分类")
-        dataSet.colors = ColorTemplate.COLORFUL_COLORS.toList()
+        // 修复：显式指定类型，解决类型推断错误
+        dataSet.colors = (ColorTemplate.COLORFUL_COLORS + ColorTemplate.MATERIAL_COLORS + ColorTemplate.VORDIPLOM_COLORS).toList()
         dataSet.valueTextSize = 12f
+        dataSet.valueTextColor = Color.BLACK // 数值文字颜色
 
         val data = PieData(dataSet)
         pieChart.apply {
             this.data = data
             legend.isEnabled = true
+            legend.textSize = 10f // 图例文字大小
+            legend.verticalAlignment = com.github.mikephil.charting.components.Legend.LegendVerticalAlignment.BOTTOM
+            legend.horizontalAlignment = com.github.mikephil.charting.components.Legend.LegendHorizontalAlignment.CENTER
+            legend.orientation = com.github.mikephil.charting.components.Legend.LegendOrientation.HORIZONTAL
+            legend.setDrawInside(false)
             description.isEnabled = false
-            centerText = "支出分布"
+            centerText = "支出分布" // 明确标注包含小票支出
             setCenterTextSize(16f)
-            invalidate()
+            setUsePercentValues(false) // 显示实际金额而非百分比
+            invalidate() // 刷新图表
         }
     }
 
     /**
-     * 初始化折线图（修复Double转Float）
+     * 初始化折线图（包含小票支出的每日支出）
      */
     private fun initLineChart(lineChart: LineChart, trendData: ChartViewModel.TrendData) {
-        // 收入折线（Double转Float）
+        // 收入折线
         val incomeEntries = mutableListOf<Entry>()
         trendData.dates.forEachIndexed { index, _ ->
             incomeEntries.add(Entry(index.toFloat(), trendData.incomeList[index].toFloat()))
         }
         val incomeDataSet = LineDataSet(incomeEntries, "收入").apply {
-            color = android.graphics.Color.parseColor("#4CAF50")
+            color = Color.parseColor("#4CAF50")
             lineWidth = 2f
             circleRadius = 4f
             setDrawValues(false)
         }
 
-        // 支出折线（Double转Float）
+        // 支出折线
         val expenseEntries = mutableListOf<Entry>()
         trendData.dates.forEachIndexed { index, _ ->
             expenseEntries.add(Entry(index.toFloat(), trendData.expenseList[index].toFloat()))
         }
-        val expenseDataSet = LineDataSet(expenseEntries, "支出").apply {
-            color = android.graphics.Color.parseColor("#F44336")
+        val expenseDataSet = LineDataSet(expenseEntries, "支出（含小票）").apply {
+            color = Color.parseColor("#F44336")
             lineWidth = 2f
             circleRadius = 4f
             setDrawValues(false)
@@ -136,12 +142,16 @@ class ChartActivity : AppCompatActivity() {
                 valueFormatter = IndexAxisValueFormatter(trendData.dates)
                 granularity = 1f
                 isGranularityEnabled = true
+                labelRotationAngle = -45f // 日期文字旋转，避免重叠
             }
-            axisLeft.setDrawGridLines(false)
+            axisLeft.apply {
+                setDrawGridLines(true)
+                gridColor = Color.LTGRAY
+            }
             axisRight.isEnabled = false
             legend.isEnabled = true
             description.isEnabled = false
-            invalidate()
+            invalidate() // 刷新图表
         }
     }
 }

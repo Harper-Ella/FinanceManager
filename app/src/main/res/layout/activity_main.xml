@@ -5,10 +5,17 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F5F7FA"
+    android:background="@drawable/bg_main "
     tools:context=".ui.MainActivity">
 
-    <!-- 顶部余额卡片（修复：补全CardView，移除重复tv_budget_status） -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#CCF5F7FA"
+    app:layout_constraintTop_toTopOf="parent"
+    app:layout_constraintBottom_toBottomOf="parent"/>
+
+    <!-- 顶部余额卡片-->
     <androidx.cardview.widget.CardView
         android:id="@+id/card_balance"
         android:layout_width="match_parent"
@@ -46,7 +53,7 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@+id/tv_balance_title" />
 
-            <!-- 唯一的预算状态文本（仅显示总预算，颜色为深黑色） -->
+            <!-- （总预算 -->
             <TextView
                 android:id="@+id/tv_budget_status"
                 android:layout_width="wrap_content"
@@ -63,7 +70,7 @@
 
     </androidx.cardview.widget.CardView>
 
-    <!-- 快捷功能按钮（保留原按钮） -->
+    <!-- 快捷功能按钮 -->
     <LinearLayout
         android:id="@+id/ll_functions"
         android:layout_width="match_parent"

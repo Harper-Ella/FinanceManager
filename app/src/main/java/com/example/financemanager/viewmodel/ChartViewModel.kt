@@ -14,31 +14,29 @@ import java.util.Date
 class ChartViewModel : ViewModel() {
     private val repository = FinanceRepository()
 
-    // 收支统计数据（将Float改为Double，匹配Record的amount类型）
+    // 收支统计数据（Double类型，匹配Record的amount）
     data class IncomeExpenseStat(
-        val totalIncome: Double,      // 总收入
-        val totalExpense: Double,     // 总支出
-        val balance: Double,          // 结余（收入-支出）
-        val expenseByCategory: Map<String, Double> // 支出分类统计
+        val totalIncome: Double,
+        val totalExpense: Double,
+        val balance: Double,
+        val expenseByCategory: Map<String, Double> // 包含"小票支出"分类
     )
 
-    // 趋势数据（将Float改为Double）
+    // 趋势数据（Double类型）
     data class TrendData(
-        val dates: List<String>,     // 日期列表
-        val incomeList: List<Double>, // 每日收入
-        val expenseList: List<Double> // 每日支出
+        val dates: List<String>,
+        val incomeList: List<Double>,
+        val expenseList: List<Double> // 包含"小票支出"的每日支出总和
     )
 
-    // 统计数据LiveData（类型同步改为Double）
     private val _statData = MutableLiveData<IncomeExpenseStat>()
     val statData: LiveData<IncomeExpenseStat> = _statData
 
-    // 趋势数据LiveData（类型同步改为Double）
     private val _trendData = MutableLiveData<TrendData>()
     val trendData: LiveData<TrendData> = _trendData
 
     /**
-     * 加载指定月份的收支统计（默认当前月）
+     * 加载指定月份的收支统计（包含小票支出）
      */
     fun loadMonthStat(month: String = DateUtils.getCurrentMonth()) {
         viewModelScope.launch {
@@ -50,7 +48,7 @@ class ChartViewModel : ViewModel() {
     }
 
     /**
-     * 加载近7天的收支趋势数据
+     * 加载近7天的收支趋势（包含小票支出）
      */
     fun loadLast7DaysTrend() {
         viewModelScope.launch {
@@ -62,19 +60,21 @@ class ChartViewModel : ViewModel() {
     }
 
     /**
-     * 计算收支统计数据（饼图用）
+     * 计算收支统计（重点：保留"小票支出"分类，不做过滤）
      */
     private fun calculateStatData(records: List<Record>) {
-        var totalIncome = 0.0 // 改为Double
-        var totalExpense = 0.0 // 改为Double
+        var totalIncome = 0.0
+        var totalExpense = 0.0
         val expenseByCategory = mutableMapOf<String, Double>()
 
         records.forEach { record ->
             when (record.type) {
-                1 -> totalIncome += record.amount // 直接用Double的+=
-                0 -> { // 支出
+                1 -> totalIncome += record.amount // 收入
+                0 -> { // 支出（包含小票支出）
                     totalExpense += record.amount
-                    expenseByCategory[record.category] = expenseByCategory.getOrDefault(record.category, 0.0) + record.amount
+                    // 直接累加小票支出，不做分类过滤
+                    val category = record.category.ifEmpty { "未分类" } // 兜底空分类
+                    expenseByCategory[category] = expenseByCategory.getOrDefault(category, 0.0) + record.amount
                 }
             }
         }
@@ -90,14 +90,14 @@ class ChartViewModel : ViewModel() {
     }
 
     /**
-     * 计算近7天趋势数据（折线图用）
+     * 计算近7天趋势（包含小票支出的每日支出）
      */
     private fun calculateTrendData(records: List<Record>, startDate: Date, endDate: Date) {
         val dates = mutableListOf<String>()
-        val incomeList = mutableListOf<Double>() // 改为Double
-        val expenseList = mutableListOf<Double>() // 改为Double
+        val incomeList = mutableListOf<Double>()
+        val expenseList = mutableListOf<Double>()
 
-        // 生成日期列表（从startDate到endDate）
+        // 生成日期列表（近7天）
         val calendar = Calendar.getInstance().apply { time = startDate }
         while (!calendar.time.after(endDate)) {
             dates.add(DateUtils.formatDate(calendar.time, DateUtils.DATE_FORMAT))
@@ -110,14 +110,14 @@ class ChartViewModel : ViewModel() {
             expenseList.add(0.0)
         }
 
-        // 统计每日收支
+        // 统计每日收支（包含小票支出）
         records.forEach { record ->
             val recordDateStr = DateUtils.formatDate(record.recordTime, DateUtils.DATE_FORMAT)
             val index = dates.indexOf(recordDateStr)
             if (index != -1) {
                 when (record.type) {
-                    1 -> incomeList[index] += record.amount // Double的+=
-                    0 -> expenseList[index] += record.amount // Double的+=
+                    1 -> incomeList[index] += record.amount // 收入累加
+                    0 -> expenseList[index] += record.amount // 支出累加（包含小票支出）
                 }
             }
         }

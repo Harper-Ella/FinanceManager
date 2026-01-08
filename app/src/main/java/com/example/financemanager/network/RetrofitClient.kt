@@ -12,50 +12,64 @@ import java.util.concurrent.TimeUnit
 /**
  * Retrofit网络请求工具类
  * 支持多BaseUrl、统一超时配置、日志拦截器、Gson空值兼容
+ * 已移除百度OCR相关配置，适配阿里云OCR SDK场景
  */
 object RetrofitClient {
-    // ========== 常量配置（规范命名+精简） ==========
+    // ========== 常量配置 ==========
+    private const val TIMEOUT_SECONDS = 15L // 通用接口超时时间
+    private const val MAX_RETRY = 3 // 统一重试次数
 
-    private const val TIMEOUT_SECONDS = 10L
+    // BaseUrl配置（仅保留汇率接口，移除百度OCR）
+    const val BASE_URL_EXCHANGE =  "http://op.juhe.cn/onebox/"// 聚合数据-汇率
 
-
-    const val BASE_URL_EXCHANGE =  "http://op.juhe.cn/onebox/"// 聚合数据-汇率（测试成功的地址）
-    const val BASE_URL_OCR = "https://aip.baidubce.com/" // 百度OCR（保持不变）
-
-    // ========== Gson配置（优化：避免空值解析崩溃） ==========
+    // ========== Gson配置 ==========
     private val gson: Gson by lazy {
         GsonBuilder()
             .setLenient() // 兼容非标准JSON格式
             .serializeNulls() // 序列化空值字段
-            .disableHtmlEscaping() // 禁用HTML转义（适配百度OCR接口）
+            .disableHtmlEscaping() // 禁用HTML转义
             .setDateFormat("yyyy-MM-dd HH:mm:ss") // 统一时间格式
             .create()
     }
 
-    // ========== 日志拦截器（优化：调试/正式版区分） ==========
+    // ========== 日志拦截器 ==========
     private val loggingInterceptor: HttpLoggingInterceptor by lazy {
         HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
-                HttpLoggingInterceptor.Level.BODY // 调试版：打印完整日志（请求/响应体）
+                HttpLoggingInterceptor.Level.BODY // 调试版：打印完整日志
             } else {
-                HttpLoggingInterceptor.Level.NONE // 正式版：关闭日志（安全）
+                HttpLoggingInterceptor.Level.NONE // 正式版：关闭日志
             }
         }
     }
 
-    // ========== OkHttp客户端（优化：增强稳定性+支持HTTP明文） ==========
+    // ========== 通用OkHttp客户端（带重试+超时） ==========
     private val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .addInterceptor(loggingInterceptor)
+            // 重试拦截器（统一处理所有接口重试）
+            .addInterceptor { chain ->
+                var retryCount = 0
+                val request = chain.request()
+                var response = chain.proceed(request)
+
+                while (!response.isSuccessful && retryCount < MAX_RETRY) {
+                    retryCount++
+                    response.close()
+                    TimeUnit.MILLISECONDS.sleep(500) // 重试间隔
+                    response = chain.proceed(request)
+                }
+                response
+            }
             .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS) // 恢复通用超时（移除OCR特殊配置）
+            .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS) // 恢复通用超时
             .retryOnConnectionFailure(true)
             .cache(null)
             .build()
     }
 
-    // ========== 核心方法：创建Service实例（通用+精简） ==========
+    // ========== 核心方法：创建Service实例 ==========
     /**
      * 创建Retrofit Service实例（通用方法）
      * @param clazz Service接口类
@@ -71,14 +85,9 @@ object RetrofitClient {
             .create(clazz)
     }
 
-    // ========== 快捷方法（简化调用，无冗余） ==========
+    // ========== 快捷方法 ==========
     /**
-     * 创建汇率接口Service（使用新的正确BaseUrl）
+     * 创建汇率接口Service
      */
     fun <T> createExchangeService(clazz: Class<T>): T = createService(clazz, BASE_URL_EXCHANGE)
-
-    /**
-     * 创建OCR接口Service（保持不变）
-     */
-    fun <T> createOcrService(clazz: Class<T>): T = createService(clazz, BASE_URL_OCR)
 }

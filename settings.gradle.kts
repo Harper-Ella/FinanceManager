@@ -1,22 +1,13 @@
 pluginManagement {
     repositories {
-
         gradlePluginPortal()
-        google {
-            content {
-                includeGroupByRegex("com\\.android.*")
-                includeGroupByRegex("com\\.google.*")
-                includeGroupByRegex("androidx.*")
-            }
-        }
-        // 阿里云镜像（加速国内下载）
+        google()
         maven("https://maven.aliyun.com/repository/public")
         maven("https://maven.aliyun.com/repository/central")
         maven("https://maven.aliyun.com/repository/google")
         maven("https://maven.aliyun.com/repository/gradle-plugin")
-        // JitPack（MPAndroidChart依赖）
+        maven("https://repo.aliyun.com/maven/")
         maven("https://jitpack.io")
-        // 官方仓库（兜底）
         mavenCentral()
     }
 }
@@ -24,10 +15,11 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-
         google()
         maven("https://maven.aliyun.com/repository/public")
+        maven("https://repo.aliyun.com/maven/")
         maven("https://jitpack.io")
+
         mavenCentral()
     }
 }

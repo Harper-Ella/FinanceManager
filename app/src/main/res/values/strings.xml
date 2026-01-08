@@ -10,5 +10,30 @@
         <string name="monthly_budget_not_set">本月预算：未设置</string>
         <!-- 余额相关 -->
     <string name="current_balance_format">¥%s</string>
+        <string name="permission_camera_needed">需要相机权限才能拍照</string>
+        <string name="photo_parse_failed">拍照图片解析失败</string>
+        <string name="photo_parse_failed_detail">拍照图片解析失败：%s</string>
+        <string name="photo_save_failed">拍照图片保存失败</string>
+        <string name="album_parse_failed">相册图片解析失败</string>
+        <string name="album_get_failed_detail">获取相册图片失败：%s</string>
+        <string name="no_photo_selected">未选择图片</string>
+        <string name="no_camera_app">未检测到相机应用</string>
+        <string name="create_photo_file_failed">创建图片文件失败：%s</string>
+        <string name="launch_camera_failed">启动相机失败</string>
+        <string name="recognizing_time">时间：识别中...</string>
+        <string name="recognizing_amount">金额：识别中...</string>
+        <string name="unrecognized">未识别</string>
+        <string name="time_format">时间：%s</string>
+        <string name="amount_format">金额：%s</string>
+        <string name="ocr_recognize_failed">小票信息识别失败，请手动输入</string>
+        <string name="recognize_failed">识别失败</string>
+        <string name="ocr_exception">OCR识别异常：%s</string>
+        <string name="permission_setting_title">权限设置</string>
+        <string name="permission_setting_msg">已拒绝相机权限且勾选了"不再询问"，请前往设置页开启权限</string>
+        <string name="go_to_setting">前往设置</string>
+        <string name="cancel">取消</string>
+        <string name="tip">提示</string>
+        <string name="confirm">确定</string>
+
 
 </resources>

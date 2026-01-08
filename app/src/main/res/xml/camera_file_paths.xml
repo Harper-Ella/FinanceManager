@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 覆盖内部存储（最稳定） -->
+    <files-path name="internal_files" path="camera_photos/" />
+    <!-- 覆盖外部存储 -->
+    <external-files-path name="external_photos" path="Pictures/camera_photos/" />
+    <!-- 兜底：匹配所有内部存储路径 -->
+    <files-path name="internal_all" path="./" />
+</paths>

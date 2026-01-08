@@ -2,33 +2,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- ========== 基础权限 ========== -->
-    <!-- 网络权限（必须） -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- 网络状态权限（可选，用于判断网络是否可用） -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-
-    <!-- 相机权限（OCR拍照）- 危险权限，需动态申请 -->
     <uses-permission android:name="android.permission.CAMERA" />
-
-    <!-- Android 13+ 媒体文件权限（替代旧存储权限） -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-
-    <!-- 兼容Android 12及以下的存储权限（可选） -->
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
+        android:maxSdkVersion="32"
+        tools:ignore="ScopedStorage" />
 
-    <!-- 前台服务权限（如果使用前台服务才需要，否则可移除） -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <!-- Android 14+ 前台服务需要指定类型（如果使用） -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-
-    <!-- ========== 硬件功能声明 ========== -->
-    <!-- 相机功能（非强制，无相机也可运行） -->
+    <!-- 硬件功能声明 -->
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
@@ -36,7 +22,6 @@
         android:name="android.hardware.camera.autofocus"
         android:required="false" />
 
-    <!-- ========== 应用核心配置 ========== -->
     <application
         android:name=".App"
         android:allowBackup="true"
@@ -49,11 +34,9 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.FinanceManager"
-        tools:replace="android:theme"
-        android:compileSdkVersion="34"
-        android:targetSdkVersion="34">
+        tools:replace="android:theme">
 
-        <!-- ========== 新增：FileProvider配置（核心） ========== -->
+        <!-- FileProvider配置 -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -63,53 +46,71 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-
-        <!-- ========== Activity配置 ========== -->
-        <!-- 启动页：必须exported="true"（LAUNCHER） -->
+        <!-- 新增：拍照识别用的FileProvider（必须exported=false） -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.camera_fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/camera_file_paths" />
+        </provider>
+        <!-- 启动页：SplashActivity -->
         <activity
             android:name=".ui.splash.SplashActivity"
             android:exported="true">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+    </activity>
 
-        <!-- 主页面：无隐式跳转，exported="false"（安全） -->
         <activity
             android:name=".ui.MainActivity"
-            android:exported="false"
-            android:theme="@style/Theme.FinanceManager" />
+            android:exported="true">
+        </activity>
+    <activity
+        android:name=".ui.ocr.OCRActivity"
+        android:exported="false"
+        android:screenOrientation="portrait"
+        android:windowSoftInputMode="stateHidden|adjustPan"
+        tools:ignore="MissingClass">
+        <intent-filter>
+        <action android:name="android.intent.action.PICK" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="image/*" />
+    </intent-filter>
+</activity>
 
-        <!-- 其他页面：无隐式跳转，exported="false"（安全） -->
-        <activity
-            android:name=".ui.record.AddRecordActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.record.RecordListActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.chart.ChartActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.budget.BudgetSettingActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.export.ExportActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.ocr.OCRActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"/>  <!-- OCR页面固定竖屏 -->
-        <activity
-            android:name=".ui.exchange.ExchangeActivity"
-            android:exported="false" />
+    <!-- budget模块 -->
+<activity
+android:name=".ui.budget.BudgetSettingActivity"
+android:exported="false" />
 
-        <!-- ========== 可选：网络配置优化（解决DNS解析等问题） ========== -->
-        <uses-library
-            android:name="org.apache.http.legacy"
-            android:required="false" />
+    <!-- chart模块 -->
+<activity
+android:name=".ui.chart.ChartActivity"
+android:exported="false" />
+
+    <!-- exchange模块 -->
+<activity
+android:name=".ui.exchange.ExchangeActivity"
+android:exported="false" />
+
+    <!-- export模块 -->
+<activity
+android:name=".ui.export.ExportActivity"
+android:exported="false" />
+
+    <!-- record模块 -->
+<activity
+android:name=".ui.record.AddRecordActivity"
+android:exported="false" />
+<activity
+android:name=".ui.record.RecordListActivity"
+android:exported="false" />
 
     </application>
 
-</manifest>
+    </manifest>

@@ -1,7 +1,12 @@
 package com.example.financemanager.ui
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
+import android.util.Log
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -10,16 +15,19 @@ import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.financemanager.R
 import com.example.financemanager.databinding.ActivityMainBinding
+import com.example.financemanager.ui.ocr.OCRActivity
 import com.example.financemanager.ui.budget.BudgetSettingActivity
 import com.example.financemanager.ui.chart.ChartActivity
 import com.example.financemanager.ui.export.ExportActivity
-import com.example.financemanager.ui.ocr.OCRActivity
 import com.example.financemanager.ui.record.AddRecordActivity
 import com.example.financemanager.ui.record.RecordListActivity
 import com.example.financemanager.ui.exchange.ExchangeActivity
 import com.example.financemanager.utils.ToastUtils
 import com.example.financemanager.viewmodel.BudgetViewModel
 import com.example.financemanager.viewmodel.ChartViewModel
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -85,6 +93,14 @@ class MainActivity : AppCompatActivity() {
         ocrResultLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
                 loadAllData()
+                // 接收OCR识别结果并提示
+                result.data?.let { intent ->
+                    val time = intent.getStringExtra("ocr_time")
+                    val amount = intent.getStringExtra("ocr_amount")
+                    if (time != null && amount != null) {
+                        ToastUtils.showShort("识别成功：$time | 金额 $amount")
+                    }
+                }
             }
         }
 
@@ -95,34 +111,45 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * 保存Uri为临时文件（供OCRActivity接收）
+     */
+    private fun saveUriToTempFile(uri: Uri): String? {
+        return try {
+            val inputStream: InputStream? = contentResolver.openInputStream(uri)
+            val tempFile = File(externalCacheDir, "temp_receipt_${System.currentTimeMillis()}.jpg")
+            FileOutputStream(tempFile).use { outputStream ->
+                inputStream?.copyTo(outputStream)
+            }
+            inputStream?.close()
+            tempFile.absolutePath
+        } catch (e: Exception) {
+            Log.e("MainActivity", "图片保存失败：${e.message}", e)
+            null
+        }
+    }
+
     private fun loadAllData() {
         budgetViewModel.loadCurrentMonthBudget()
         chartViewModel.loadMonthStat()
     }
 
     private fun observeData() {
-        // 监听预算数据（修复：使用资源字符串）
         budgetViewModel.currentBudget.observe(this) { budget ->
             budget?.let {
                 val total = String.format(Locale.getDefault(), "%.2f", it.totalBudget)
-                // 使用资源字符串，避免拼接
                 binding.tvBudgetStatus.text = getString(R.string.monthly_budget_format, total)
             } ?: run {
                 binding.tvBudgetStatus.text = getString(R.string.monthly_budget_not_set)
             }
         }
 
-        // 监听收支统计（实时更新余额）
         chartViewModel.statData.observe(this) { stat ->
             val balance = stat?.balance ?: 0.0
             val balanceStr = String.format(Locale.getDefault(), "%.2f", balance)
-            // 使用资源字符串，避免拼接
             binding.tvBalance.text = getString(R.string.current_balance_format, balanceStr)
-
-            // 移除私有方法调用，超支状态由BudgetViewModel内部管理
         }
 
-        // 监听超支状态
         budgetViewModel.isOverBudget.observe(this) { isOver ->
             if (isOver) {
                 ToastUtils.showShort("本月预算已超支！")
@@ -150,6 +177,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * 核心修改：点击“小票识别”直接进入OCRActivity（显示拍照/相册按钮）
+     */
     fun onOcrClick(view: android.view.View) {
         val intent = Intent(this, OCRActivity::class.java)
         ocrResultLauncher.launch(intent)
